@@ -9,7 +9,24 @@
   </defs>
 </svg>
 
+<style>
+    /* The page opens with the sidebar already in place: no slide-in on every page load. */
+    html.asva-no-anim #asva-pro-sidebar, html.asva-no-anim body, html.asva-no-anim #asva-floating-actions,
+    html.asva-no-anim #asva-floating-actions *, html.asva-no-anim #asva-sidebar-overlay { transition: none !important; }
+</style>
 <script>
+    // Open/closed state is applied before anything is drawn, with animations off; they are
+    // switched back on after the first paint (so only the user's own toggle animates).
+    (function () {
+        var html = document.documentElement;
+        html.classList.add('asva-no-anim');
+        var closed = false;
+        try { closed = localStorage.getItem('asva-sidebar-closed') === '1'; } catch (e) {}
+        if (window.innerWidth > 768 && !closed && document.body) document.body.classList.add('asva-sidebar-open');
+        var on = function () { requestAnimationFrame(function () { requestAnimationFrame(function () { html.classList.remove('asva-no-anim'); }); }); };
+        if (document.readyState === 'complete') on(); else window.addEventListener('load', on);
+        setTimeout(function () { html.classList.remove('asva-no-anim'); }, 1500);
+    })();
     var savedTheme = localStorage.getItem('theme');
     if (savedTheme) {
         document.documentElement.setAttribute('data-theme', savedTheme);
@@ -101,6 +118,13 @@
     .asva-profile-card .asva-profile-role span { padding: 2px 8px !important; }
     .asva-profile-card .asva-profile-cta { margin-top: 8px !important; }
     .asva-profile-card .asva-profile-cta a { padding: 5px 10px !important; font-size: 0.8rem !important; }
+    /* «اعلان‌ها» and «تقویم»: two equal halves under «پروژه‌های من», never wider than the card. */
+    .asva-profile-card { flex-wrap: wrap !important; row-gap: 8px !important; }
+    .asva-profile-card > .asva-profile-links, .asva-profile-card > .asva-glass-toggle { flex: 0 0 100%; }
+    .asva-profile-card > .asva-glass-toggle { justify-content: center; margin: 0 !important; }
+    .asva-profile-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 0; width: 100%; }
+    .asva-profile-links .wf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; width: 100%; padding: 5px 6px !important; font-size: 0.8rem; white-space: nowrap; box-sizing: border-box; }
+    .asva-profile-links .wf-btn span { overflow: hidden; text-overflow: ellipsis; }
 
     #asva-pro-sidebar {
         box-sizing: border-box; width: 260px; color: var(--text-dark); 
@@ -502,15 +526,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 <a href="my-projects" class="btn-primary" style="display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border-radius: 10px; font-size: 0.85rem; font-weight: 500; width: 100%; text-decoration: none; border: none;">
                     پروژه‌های من
                 </a>
-                <div style="display:flex; gap:6px; margin-top:8px; justify-content:center;">
-                    <button type="button" class="wf-btn sm" style="flex:1; white-space:nowrap; padding:4px 6px;" onclick="openMyChannels()" title="دریافت اعلان در تلگرام و بله"><i class=ai data-ic=bell></i> اعلان‌های من</button>
-                    <button type="button" class="wf-btn sm" style="flex:1; white-space:nowrap; padding:4px 6px;" onclick="showIcsLink()" title="همگام‌سازی با تقویم گوشی"><i class=ai data-ic=calendar-days></i> تقویم</button>
-                </div>
-                <label class="asva-glass-toggle" title="سطح‌ها به‌جای شیشه‌ای، مات و یک‌دست نمایش داده می‌شوند">
-                    <input type="checkbox" onchange="window.asvaSetReduceGlass && window.asvaSetReduceGlass(this.checked)"> کاهش شفافیت
-                </label>
             </div>
         </div>
+        <!-- Full card width (they were squeezed into the column beside the avatar). -->
+        <div class="asva-profile-links">
+            <button type="button" class="wf-btn sm" onclick="openMyChannels()" title="دریافت اعلان در تلگرام و بله"><i class=ai data-ic=bell></i><span>اعلان‌ها</span></button>
+            <button type="button" class="wf-btn sm" onclick="showIcsLink()" title="همگام‌سازی با تقویم گوشی"><i class=ai data-ic=calendar-days></i><span>تقویم</span></button>
+        </div>
+        <label class="asva-glass-toggle" title="سطح‌ها به‌جای شیشه‌ای، مات و یک‌دست نمایش داده می‌شوند">
+            <input type="checkbox" onchange="window.asvaSetReduceGlass && window.asvaSetReduceGlass(this.checked)"> کاهش شفافیت
+        </label>
     </div>
     
         <nav>
