@@ -1264,3 +1264,20 @@ describe("field-test fixes, part 4", () => {
     assert.equal(state.organizations.find((o: any) => o.id === 9801)!.is_active, 1);
   });
 });
+
+describe("numbers typed in forms", () => {
+  it("reads Persian digits and thousands separators everywhere amounts are saved", async () => {
+    const { parseAmount, toInt } = await import("../src/utils/helpers.js");
+    assert.equal(parseAmount("۱۲۰٬۰۰۰"), 120000);
+    assert.equal(parseAmount("120,000"), 120000);
+    assert.equal(parseAmount("۲٫۵"), 2.5);
+    assert.equal(toInt("۱۲٬۰۰۰"), 12000);
+    const admin = await login("admin");
+    await admin.post("/api/manage_settings").send({ action: "add", group: "content_type", name: "تعرفه آزمون", price: "120,000" });
+    assert.equal(state.settings.content_type.find((x: any) => x.setting_key === "تعرفه آزمون").base_price, 120000);
+    const saved = await admin.post("/api/invoices").send({ action: "save", org_id: 1, items: [], subtotal: 100000, tax: 0, discount: 12000, total: 88000, paid_amount: "۵٬۰۰۰", status: "draft" });
+    const inv = state.invoices.find((i: any) => i.id === saved.body.data.id);
+    assert.equal(inv.discount, 12000);
+    assert.equal(inv.paid_amount, 5000);
+  });
+});

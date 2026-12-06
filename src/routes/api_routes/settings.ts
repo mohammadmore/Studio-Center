@@ -7,7 +7,7 @@ import { colleagues, contents, organizations, roles, settings, tokens } from "..
 import { getIntegrationConfig } from "../../utils/notifiers.js";
 import { getBlobStore, saveDatabase } from "../../store/db.js";
 import { checkPermission, isClient } from "../../middleware/auth.js";
-import { nextId, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
+import { nextId, parseAmount, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
 import { extensionOf, FONT_EXTENSIONS, isSafeFileName, randomFileName } from "../../utils/files.js";
 import { renameStageEverywhere } from "../../utils/stageRename.js";
 
@@ -97,8 +97,9 @@ subRouter.post(
           }
           if (itemName) item.setting_key = group === "stages" ? String(itemName).trim() : itemName;
           if (price !== void 0 && price !== "") {
-            (item as any).price = parseInt(price) || 0;
-            (item as any).base_price = parseInt(price) || 0;
+            // "120,000" or "۱۲۰٬۰۰۰" is 120000 (parseInt read it as 120, or 0).
+            (item as any).price = Math.round(parseAmount(price));
+            (item as any).base_price = Math.round(parseAmount(price));
           }
           if (icon !== void 0) (item as any).icon = sanitizeIcon(icon);
           if (logo_url !== void 0) (item as any).logo_url = safeUrl(logo_url);
@@ -133,8 +134,8 @@ subRouter.post(
       }
       const newItem: any = { id: maxId + 1, setting_key: itemName, is_active: 1 };
       if (price !== void 0 && price !== "") {
-        newItem.price = parseInt(price) || 0;
-        newItem.base_price = parseInt(price) || 0;
+        newItem.price = Math.round(parseAmount(price));
+        newItem.base_price = Math.round(parseAmount(price));
       }
       if (icon !== void 0) {
         newItem.icon = sanitizeIcon(icon);

@@ -957,7 +957,7 @@
                         id: id,
                         group: currentGroup,
                         key: key,
-                        price: price ? parseInt(price) : 0,
+                        price: price ? Math.round(window.asvaNumber(price)) : 0, // "۱۲۰٬۰۰۰" / "120,000"
                         icon: icon,
                         logo_url: logo_url
                     })

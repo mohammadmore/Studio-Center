@@ -3,7 +3,7 @@ import { colleagues, contents, expenses, invoices, leaves, organizations, time_e
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
-import { addDaysToJalali, jalaliDiffDays, nextId, normalizeJalaliDate, todayJalali, toInt } from "../../utils/helpers.js";
+import { addDaysToJalali, jalaliDiffDays, nextId, normalizeJalaliDate, parseAmount, todayJalali, toInt } from "../../utils/helpers.js";
 import { cardColleagueIds } from "../../utils/contentUtils.js";
 import { DELIVERED_STATUSES, openCardsOf, openWorkOf, shootsOn } from "../../utils/workflowUtils.js";
 import { docType, priceOf, toNumber } from "./finances.js";
@@ -67,7 +67,7 @@ function addEntry(colleagueId: number, input: any, source: string) {
     content_id: card ? card.id : null,
     org_id: card ? card.org_id ?? null : toInt(input.org_id),
     stage: typeof input.stage === "string" ? input.stage.slice(0, 100) : "",
-    minutes: Math.max(1, Math.round(Number(input.minutes) || 0)),
+    minutes: Math.max(1, Math.round(parseAmount(input.minutes))),
     date: normalizeJalaliDate(input.date) || todayJalali(),
     note: typeof input.note === "string" ? input.note.trim().slice(0, 500) : "",
     source,
@@ -80,7 +80,7 @@ function addEntry(colleagueId: number, input: any, source: string) {
 subRouter.post("/time_entries", (req: any, res) => {
   const { action } = req.body;
   if (action === "add") {
-    const minutes = Number(req.body.minutes) || Math.round((Number(req.body.hours) || 0) * 60);
+    const minutes = parseAmount(req.body.minutes) || Math.round(parseAmount(req.body.hours) * 60);
     if (!(minutes > 0) || minutes > 24 * 60) return fail(res, 400, "مدت زمان نامعتبر است (حداکثر ۲۴ ساعت)");
     // Staff log their own time; managers may log for others.
     const target = toInt(req.body.colleague_id);

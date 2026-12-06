@@ -504,7 +504,7 @@ async function submitBatchEdit() {
         const counts = {};
         document.querySelectorAll('.batch-comp-count').forEach(el => {
 
-            const val = parseInt(el.value);
+            const val = Math.round(window.asvaNumber(el.value)); // "۲" typed in Persian is 2
             if (val > 0) counts[el.dataset.name] = val;
         });
         payload.components = counts;

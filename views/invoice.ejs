@@ -732,6 +732,10 @@
                     if(data.tax > 0 && data.subtotal > 0) {
                         currentInvoiceData.tax_percent = Math.round((data.tax / data.subtotal) * 100);
                     }
+                    // The amount boxes get the stored values before anything recalculates: the
+                    // totals are read back from these boxes, and while they still showed «0» the
+                    // stored discount, paid amount and tax were replaced by 0.
+                    fillAmountBoxes();
                     
                     currentOrganization = data.organization;
                     
@@ -742,10 +746,7 @@
                     document.getElementById('invDocType').value = data.doc_type || 'invoice';
                     onDocTypeChange(data.status_name || 'draft');
                     document.getElementById('invNotes').value = data.notes || '';
-                    document.getElementById('invTaxPercent').value = currentInvoiceData.tax_percent;
-                    document.getElementById('invDiscount').value = currentInvoiceData.discount;
-                    document.getElementById('invPaidAmount').value = currentInvoiceData.paid_amount;
-                    
+                    fillAmountBoxes();
                     updateInvoiceUI();
                     setTimeout(toggleInvoiceParts, 100);
                     setTimeout(() => { saveBaseline = JSON.stringify(buildPayload()); }, 300);
@@ -970,6 +971,13 @@
             currentInvoiceData.items.splice(index, 1);
             calculateTotals();
             renderItems();
+        }
+
+        /** Puts the document's tax %, discount and paid amount into their boxes. */
+        function fillAmountBoxes() {
+            document.getElementById('invTaxPercent').value = toPersianDigits(Number(currentInvoiceData.tax_percent) || 0);
+            document.getElementById('invDiscount').value = formatFarsiMoney(Number(currentInvoiceData.discount) || 0);
+            document.getElementById('invPaidAmount').value = formatFarsiMoney(Number(currentInvoiceData.paid_amount) || 0);
         }
 
         function calculateTotals() {

@@ -1,5 +1,5 @@
 import { collections, colleagues, contents, organizations, settings } from "../store/state.js";
-import { addDaysToJalali, normalizeJalaliDate, todayJalali, toLatinDigits } from "./helpers.js";
+import { addDaysToJalali, normalizeJalaliDate, parseAmount, todayJalali, toLatinDigits } from "./helpers.js";
 
 const FINISHED = ["done", "published", "archived", "ready_to_publish", "scheduled", "approved_by_client"];
 
@@ -91,6 +91,14 @@ export function tidyCard(card: any) {
   }
   for (const f of ["components_count", "stage_plan", "platform_metrics"]) {
     if (card[f] && typeof card[f] === "object" && !Array.isArray(card[f])) card[f] = cleanKeys(card[f]);
+  }
+  // Counts typed as "۲" are numbers.
+  if (card.components_count && typeof card.components_count === "object") {
+    for (const [k, v] of Object.entries(card.components_count)) {
+      const n = Math.round(parseAmount(v));
+      if (n > 0) card.components_count[k] = n;
+      else delete card.components_count[k];
+    }
   }
   // A published card has nothing left to produce: all of its stages count as done.
   if (card.status === "published" && Array.isArray(card.stages) && card.stages.length) {

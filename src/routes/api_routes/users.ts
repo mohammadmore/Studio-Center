@@ -67,6 +67,8 @@ function profileFields(body: any) {
     if (key) fields[field] = body[key];
   }
   if (typeof fields.work_type === "string") fields.work_type = normalizeWorkType(fields.work_type);
+  // "۱۲" typed with the Persian keyboard is 12 (it was stored as text and later read as no capacity).
+  if (fields.capacity !== undefined) fields.capacity = fields.capacity === "" || fields.capacity === null ? "" : toInt(fields.capacity) ?? "";
   return fields;
 }
 

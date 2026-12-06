@@ -4,7 +4,7 @@ import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
 import { addNotification, logContentActivity } from "../../utils/logger.js";
-import { nextId, normalizeJalaliDate, safeUrl, toInt } from "../../utils/helpers.js";
+import { nextId, normalizeJalaliDate, parseAmount, safeUrl, toInt } from "../../utils/helpers.js";
 import { addStageOwnersToTeam, cardColleagueIds } from "../../utils/contentUtils.js";
 import { emitToStaff } from "../../utils/socket.js";
 import {
@@ -304,7 +304,7 @@ subRouter.post("/update_stage_plan", (req: any, res) => {
       ...previous,
       owner_id: owner ? owner.id : null,
       due_date: due,
-      estimated_hours: Number(entry.estimated_hours) > 0 ? Number(entry.estimated_hours) : previous.estimated_hours || null,
+      estimated_hours: parseAmount(entry.estimated_hours) > 0 ? parseAmount(entry.estimated_hours) : entry.estimated_hours === "" ? null : previous.estimated_hours || null,
     };
     // A new date means new reminders. A date changed here is the user's own (no longer the
     // automatic one counted from the publish date); clearing it keeps it empty.

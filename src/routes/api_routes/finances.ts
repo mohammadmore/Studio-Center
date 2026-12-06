@@ -5,7 +5,7 @@ import { checkPermission, clientOrgId } from "../../middleware/auth.js";
 import { hasPermission, stripSecrets } from "../../utils/authUtils.js";
 import { moveToRecycleBin } from "../../utils/contentUtils.js";
 import { addNotification } from "../../utils/logger.js";
-import { nextId, normalizeJalaliDate, toLatinDigits, todayJalali } from "../../utils/helpers.js";
+import { nextId, normalizeJalaliDate, parseAmount, todayJalali } from "../../utils/helpers.js";
 
 export function priceOf(type: string) {
   const list = Array.isArray(settings.content_type) ? settings.content_type : [];
@@ -14,8 +14,7 @@ export function priceOf(type: string) {
 }
 
 export function toNumber(value: unknown) {
-  const n = parseFloat(toLatinDigits(value).replace(/,/g, ""));
-  return Number.isFinite(n) ? n : 0;
+  return parseAmount(value);
 }
 
 const INVOICE_STATUSES = ["draft", "issued", "paid", "cancelled"];

@@ -76,9 +76,21 @@ export function toPersianDigits(num: string | number) {
   return num.toString().replace(/\d/g, (x) => persianDigits[parseInt(x)]);
 }
 
+/** Digits and thousands separators as people type them: "۱۲۰٬۰۰۰", "120,000", "۱۲ ۰۰۰". */
+function cleanNumberText(value: unknown) {
+  return toLatinDigits(value).replace(/[,\u066c\u060c\s\u200c]/g, "").replace(/\u066b/g, ".");
+}
+
 export function toInt(value: unknown): number | null {
-  const n = parseInt(toLatinDigits(value), 10);
+  const n = parseInt(cleanNumberText(value), 10);
   return Number.isFinite(n) ? n : null;
+}
+
+/** An amount or quantity typed in a form (Persian or Latin digits, with separators); 0 if none. */
+export function parseAmount(value: unknown) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const n = parseFloat(cleanNumberText(value));
+  return Number.isFinite(n) ? n : 0;
 }
 
 export function escapeHtml(value: unknown) {

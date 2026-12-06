@@ -112,7 +112,7 @@ subRouter.post(
     if (!base_year) {
       base_year = jalaali.toJalaali(new Date()).jy;
     } else {
-      base_year = parseInt(base_year);
+      base_year = toInt(base_year);
     }
     
     if (action === "delete") {
@@ -136,8 +136,8 @@ subRouter.post(
         calendar_type,
         base_year,
         is_holiday: is_holiday ? 1 : 0,
-        shamsi_month: parseInt(shamsi_month),
-        shamsi_day: parseInt(shamsi_day),
+        shamsi_month: toInt(shamsi_month),
+        shamsi_day: toInt(shamsi_day),
         org_id: org_id ? parseInt(org_id as string) : null,
       };
       smartEventsBank.push(newEvent);
@@ -183,8 +183,8 @@ subRouter.post(
           calendar_type,
           base_year,
           is_holiday: is_holiday ? 1 : 0,
-          shamsi_month: parseInt(shamsi_month),
-          shamsi_day: parseInt(shamsi_day),
+          shamsi_month: toInt(shamsi_month),
+          shamsi_day: toInt(shamsi_day),
           org_id: org_id ? parseInt(org_id as string) : null,
         };
         saveDatabase();

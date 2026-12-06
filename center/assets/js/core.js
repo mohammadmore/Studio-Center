@@ -562,6 +562,51 @@
     if (!r.ok) notify("تاریخ نامعتبر است. آن را به شکل ۱۴۰۵/۰۹/۰۳ بنویسید یا از تقویم انتخاب کنید.", "error");
   }, true);
 
+  // ---------- numbers typed with the Persian keyboard ----------
+  // A number box (type="number") takes "۱۲۰۰۰" as empty, so it was saved as 0. Persian and
+  // Arabic digits typed or pasted into one are turned into Latin digits as they are entered.
+  function latinDigits(s) {
+    return String(s).replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06f0); }).replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+  }
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT" || el.type !== "number" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!/^[۰-۹٠-٩٫]$/.test(e.key)) return;
+    e.preventDefault();
+    var ch = e.key === "٫" ? "." : latinDigits(e.key);
+    if (!document.execCommand || !document.execCommand("insertText", false, ch)) {
+      el.value = String(el.value || "") + ch;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
+  // Input methods (phones, IMEs) insert text without a key press: caught here.
+  document.addEventListener("beforeinput", function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT" || el.type !== "number" || !e.data || !/[۰-۹٠-٩٫]/.test(e.data)) return;
+    e.preventDefault();
+    var ch = latinDigits(e.data).replace(/\u066b/g, ".");
+    if (!document.execCommand || !document.execCommand("insertText", false, ch)) {
+      el.value = String(el.value || "") + ch;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
+  document.addEventListener("paste", function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT" || el.type !== "number") return;
+    var text = (e.clipboardData && e.clipboardData.getData("text")) || "";
+    var clean = latinDigits(text).replace(/[,\u066c\s]/g, "").replace(/\u066b/g, ".");
+    if (clean === text) return;
+    e.preventDefault();
+    el.value = clean;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, true);
+  /** A number from any form box: Persian or Latin digits, with or without separators. */
+  window.asvaNumber = function (v) {
+    var n = parseFloat(latinDigits(v == null ? "" : v).replace(/[,\u066c\s\u200c]/g, "").replace(/\u066b/g, "."));
+    return isFinite(n) ? n : 0;
+  };
+
   // ---------- example dates in placeholders ----------
   // Placeholders such as «1403/05/10» looked like old data: every example date shows today
   // (and an example year, this year), also in forms drawn later.
