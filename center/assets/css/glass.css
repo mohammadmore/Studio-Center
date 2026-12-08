@@ -259,3 +259,41 @@ html.reduce-glass *, html.reduce-glass *::before, html.reduce-glass *::after {
   :root, [data-theme="dark"] { --glass-1: #fff; --glass-2: #fff; --glass-3: #fff; --card-bg: #fff; }
   * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
+
+/* ───────── Dialogs: always readable ─────────
+ * Every dialog (confirmations, forms, drawers, pickers) sits on a near-opaque surface over a
+ * dimmed, blurred page, in both themes. Dialogs built in page scripts with inline styles get the
+ * same look: core.js marks any full-screen overlay it sees with .asva-dialog-backdrop and its
+ * panel with .asva-dialog-surface. (They used --card-bg, half transparent in the glass theme,
+ * with text in an undefined --text-color: dark text on a see-through dark box.)
+ */
+:root {
+  --text-color: var(--text-dark);
+  --dialog-bg: rgba(255, 255, 255, 0.97);
+  --dialog-inner: rgba(15, 23, 42, 0.035);
+  --dialog-backdrop: rgba(15, 23, 42, 0.5);
+}
+[data-theme="dark"] {
+  --dialog-bg: rgba(17, 22, 38, 0.97);
+  --dialog-inner: rgba(255, 255, 255, 0.045);
+  --dialog-backdrop: rgba(2, 6, 23, 0.68);
+}
+.modal-overlay, .save-mode-overlay, .wf-overlay, .side-drawer-overlay, .modal, .asva-dialog-backdrop {
+  background: var(--dialog-backdrop) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(120%) !important;
+  backdrop-filter: blur(10px) saturate(120%) !important;
+}
+.modal-content, .modal-box, .wf-modal, .save-mode-box, .side-drawer, .asva-dialog-surface {
+  background: var(--dialog-bg) !important;
+  color: var(--text-dark);
+  -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
+  backdrop-filter: blur(28px) saturate(160%) !important;
+  border: 1px solid var(--glass-line) !important;
+  box-shadow: var(--glass-edge), 0 30px 70px -24px rgba(2, 6, 23, 0.6) !important;
+  /* Inner boxes painted with the card colour stay visible against the dialog. */
+  --card-bg: var(--dialog-inner);
+}
+.asva-dialog-surface :is(p, label, span, h1, h2, h3, h4, strong, b, li, td, th):not([style*="color"]) { color: inherit; }
+/* Dialog close buttons («×») were a pale grey on the light dialog surface. */
+:is(.asva-dialog-surface, .modal-content, .modal-box, .wf-modal) :is(.close-btn, .close-modal, .wf-x) { color: var(--text-gray) !important; opacity: 1 !important; background: transparent !important; border: none !important; cursor: pointer; }
+:is(.asva-dialog-surface, .modal-content, .modal-box, .wf-modal) :is(.close-btn, .close-modal, .wf-x):hover { color: var(--text-dark) !important; }

@@ -562,6 +562,48 @@
     if (!r.ok) notify("تاریخ نامعتبر است. آن را به شکل ۱۴۰۵/۰۹/۰۳ بنویسید یا از تقویم انتخاب کنید.", "error");
   }, true);
 
+  // ---------- dialogs ----------
+  // Many dialogs are built in page scripts with inline styles (half-transparent card colour, no
+  // blur, text in an undefined colour). Whenever a full-screen overlay shows up, it and its panel
+  // get the shared dialog look from glass.css (.asva-dialog-backdrop / .asva-dialog-surface).
+  var DIALOG_SKIP = { "global-loader-overlay": 1, "asva-sidebar-overlay": 1 };
+  function coversScreen(r) { return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9; }
+  function markDialog(el) {
+    if (!el || el.nodeType !== 1 || DIALOG_SKIP[el.id] || el.classList.contains("asva-dialog-backdrop")) return;
+    var cs = getComputedStyle(el);
+    if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none") return;
+    if (!coversScreen(el.getBoundingClientRect())) return;
+    var panel = null;
+    for (var i = 0; i < el.children.length; i++) {
+      var c = el.children[i], ccs = getComputedStyle(c);
+      if (ccs.display === "none" || /^(STYLE|SCRIPT|svg)$/i.test(c.tagName)) continue;
+      var r = c.getBoundingClientRect();
+      if (r.width > 40 && r.height > 30 && !coversScreen(r)) { panel = c; break; }
+    }
+    if (!panel) return; // a loading layer or a plain dimmer, not a dialog
+    el.classList.add("asva-dialog-backdrop");
+    if (!panel.matches(".modal-content, .modal-box, .wf-modal, .save-mode-box, .side-drawer")) panel.classList.add("asva-dialog-surface");
+  }
+  var dialogScanQueued = false;
+  function scanDialogs() {
+    dialogScanQueued = false;
+    if (!document.body) return;
+    var seen = [];
+    document.querySelectorAll('body > *, [id$="Modal"], [id$="modal"], [id*="onfirm"], [style*="fixed"], .modal-overlay, .modal').forEach(function (el) {
+      if (seen.indexOf(el) === -1) { seen.push(el); markDialog(el); }
+    });
+  }
+  function queueDialogScan() {
+    if (dialogScanQueued) return;
+    dialogScanQueued = true;
+    requestAnimationFrame(scanDialogs);
+  }
+  window.asvaScanDialogs = scanDialogs;
+  document.addEventListener("DOMContentLoaded", function () {
+    queueDialogScan();
+    new MutationObserver(queueDialogScan).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
+  });
+
   // ---------- numbers typed with the Persian keyboard ----------
   // A number box (type="number") takes "۱۲۰۰۰" as empty, so it was saved as 0. Persian and
   // Arabic digits typed or pasted into one are turned into Latin digits as they are entered.
