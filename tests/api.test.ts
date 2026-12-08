@@ -168,7 +168,7 @@ describe("request safety", () => {
     const agent = await login("admin");
     const res = await agent.post("/api/upload_file").attach("file", Buffer.from("%PDF-1.4 test"), "doc.pdf");
     assert.equal(res.status, 200);
-    const file = await request(app).get(res.body.url);
+    const file = await agent.get(res.body.url);
     assert.equal(file.status, 200);
     assert.equal(file.headers["x-content-type-options"], "nosniff");
     assert.equal(file.headers["content-type"], "application/pdf");

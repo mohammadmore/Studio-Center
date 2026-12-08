@@ -442,4 +442,105 @@
       setTimeout(function () { inp.focus(); inp.select(); }, 60);
     }
   };
+  // ---------- account security ----------
+  /** Two-step login and "sign out other devices", for staff and brands alike. */
+  window.wfSecurity = async function () {
+    var st = await window.api("/api/security_status");
+    if (!st) return;
+    var s = st.data;
+    var m = window.wfModal("امنیت حساب",
+      '<div class="wf-card" style="margin:0 0 12px"><h4 style="margin:0 0 6px">ورود دومرحله‌ای</h4>' +
+      (s.totp_enabled
+        ? '<p class="muted" style="margin:0 0 10px">فعال است. هنگام ورود، علاوه بر رمز، کد برنامه‌ی تایید هویت خواسته می‌شود. ' + window.fa(s.backup_left) + ' کد بازیابی استفاده‌نشده دارید.</p>' +
+          '<div class="wf-actions" style="justify-content:flex-start"><button type="button" class="wf-btn" id="secCodes">کدهای بازیابی جدید</button><button type="button" class="wf-btn danger" id="secOff">غیرفعال کردن</button></div>'
+        : '<p class="muted" style="margin:0 0 10px">با فعال کردن آن، اگر رمزتان لو برود هم کسی بدون گوشی شما وارد حساب نمی‌شود. به یک برنامه مثل Google Authenticator یا Microsoft Authenticator نیاز دارید.</p>' +
+          '<div class="wf-actions" style="justify-content:flex-start"><button type="button" class="btn-primary" id="secOn">فعال کردن</button></div>') +
+      '</div><div class="wf-card" style="margin:0"><h4 style="margin:0 0 6px">خروج از دستگاه‌های دیگر</h4>' +
+      '<p class="muted" style="margin:0 0 10px">اگر گوشی یا لپ‌تاپی گم شده یا روی کامپیوتر دیگری وارد شده‌اید، همه‌ی آن ورودها باطل می‌شود. همین دستگاه وارد می‌ماند.</p>' +
+      '<div class="wf-actions" style="justify-content:flex-start"><button type="button" class="wf-btn danger" id="secOut">خروج از همه‌ی دستگاه‌های دیگر</button></div></div>');
+    var q = function (sel) { return m.q(sel); };
+    if (q("#secOut")) q("#secOut").onclick = async function () {
+      if (window.customConfirm && !(await window.customConfirm("همه‌ی ورودهای این حساب روی دستگاه‌های دیگر باطل شود؟"))) return;
+      await window.api("/api/logout_everywhere", {}, { success: "انجام شد" });
+    };
+    if (q("#secOn")) q("#secOn").onclick = async function () {
+      var r = await window.api("/api/twofa_setup", {});
+      if (!r) return;
+      m.close();
+      var d = r.data;
+      var w = window.wfModal("فعال کردن ورود دومرحله‌ای",
+        '<ol style="margin:0 0 12px;padding-right:18px;line-height:2">' +
+        '<li>برنامه‌ی Google Authenticator یا Microsoft Authenticator را روی گوشی باز کنید.</li>' +
+        '<li>این کد QR را اسکن کنید (یا کلید زیر را دستی وارد کنید).</li>' +
+        '<li>کد ۶ رقمی که برنامه نشان می‌دهد را اینجا بنویسید.</li></ol>' +
+        '<div style="display:flex;justify-content:center;margin-bottom:10px"><div style="width:200px;height:200px;background:#fff;padding:8px;border-radius:12px">' + d.qr + '</div></div>' +
+        '<label class="wf-label">کلید دستی<input class="form-control ltr" readonly value="' + window.escapeHtml(d.secret.replace(/(.{4})/g, "$1 ").trim()) + '" onclick="this.select()"></label>' +
+        '<label class="wf-label">کد ۶ رقمی<input class="form-control ltr" id="secCode" inputmode="numeric" autocomplete="one-time-code" style="text-align:center;letter-spacing:4px"></label>' +
+        '<div class="wf-actions"><button type="button" class="btn-primary" id="secConfirm">تایید و فعال کردن</button></div>');
+      var svg = w.q("svg"); if (svg) { svg.setAttribute("width", "100%"); svg.setAttribute("height", "100%"); }
+      var confirm = async function () {
+        var res = await window.api("/api/twofa_enable", { code: w.q("#secCode").value });
+        if (!res) return;
+        w.close();
+        window.wfShowBackupCodes(res.data.backup_codes, true);
+      };
+      w.q("#secConfirm").onclick = confirm;
+      w.q("#secCode").addEventListener("keydown", function (e) { if (e.key === "Enter") confirm(); });
+    };
+    if (q("#secOff")) q("#secOff").onclick = function () {
+      m.close();
+      var w = window.wfModal("غیرفعال کردن ورود دومرحله‌ای",
+        '<label class="wf-label">رمز عبور<input type="password" class="form-control ltr" id="secPw" autocomplete="current-password"></label>' +
+        '<label class="wf-label">کد برنامه یا یکی از کدهای بازیابی<input class="form-control ltr" id="secCode" autocomplete="one-time-code"></label>' +
+        '<div class="wf-actions"><button type="button" class="wf-btn danger" id="secConfirm">غیرفعال کن</button></div>');
+      w.q("#secConfirm").onclick = async function () {
+        var res = await window.api("/api/twofa_disable", { password: w.q("#secPw").value, code: w.q("#secCode").value }, { success: "غیرفعال شد" });
+        if (res) { w.close(); window.wfSecurity(); }
+      };
+    };
+    if (q("#secCodes")) q("#secCodes").onclick = async function () {
+      var pw = await window.wfPrompt("کدهای بازیابی جدید", { label: "رمز عبور", message: "کدهای قبلی دیگر کار نمی‌کنند.", required: true, ltr: true });
+      if (!pw) return;
+      var res = await window.api("/api/twofa_backup_codes", { password: pw });
+      if (res) { m.close(); window.wfShowBackupCodes(res.data.backup_codes, false); }
+    };
+  };
+
+  window.wfShowBackupCodes = function (codes, first) {
+    var text = codes.join("\n");
+    var w = window.wfModal("کدهای بازیابی",
+      (first ? '<p style="margin-top:0;color:var(--success-color);font-weight:600">ورود دومرحله‌ای فعال شد.</p>' : "") +
+      '<p class="muted" style="margin-top:0">اگر گوشی‌تان در دسترس نبود، با هر کدام از این کدها یک بار می‌توانید وارد شوید. آن‌ها را جای امنی (بیرون از گوشی) نگه دارید؛ دوباره نمایش داده نمی‌شوند.</p>' +
+      '<pre class="ltr" style="background:var(--input-bg, rgba(0,0,0,.05));padding:12px;border-radius:10px;font-size:1rem;line-height:1.8;text-align:center;user-select:all">' + window.escapeHtml(text) + "</pre>" +
+      '<div class="wf-actions"><button type="button" class="wf-btn" id="bkCopy">کپی</button><button type="button" class="btn-primary" id="bkDone">ذخیره کردم</button></div>');
+    w.q("#bkCopy").onclick = function () { window.copyText(text); };
+    w.q("#bkDone").onclick = function () { w.close(); };
+  };
+
+  /** For managers: sign a colleague or brand out everywhere (and optionally turn off their two-step login). */
+  window.wfResetSecurity = function (kind, id, has2fa) {
+    var w = window.wfModal("خروج اجباری از همه‌ی دستگاه‌ها",
+      '<p class="muted" style="margin-top:0">همه‌ی ورودهای این حساب روی همه‌ی دستگاه‌ها باطل می‌شود و باید دوباره با رمز وارد شود. برای وقتی که گوشی یا لپ‌تاپ کسی گم شده یا از مجموعه رفته است.</p>' +
+      (has2fa ? '<label class="wf-label" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rsOff"> ورود دومرحله‌ای این حساب هم خاموش شود (اگر گوشی‌اش را گم کرده)</label>' : "") +
+      '<div class="wf-actions"><button type="button" class="wf-btn" id="rsCancel">انصراف</button><button type="button" class="wf-btn danger" id="rsGo">خروج اجباری</button></div>');
+    w.q("#rsCancel").onclick = function () { w.close(); };
+    w.q("#rsGo").onclick = async function () {
+      var off = w.q("#rsOff") && w.q("#rsOff").checked;
+      var r = await window.api("/api/reset_account_security", { kind: kind, id: id, disable_2fa: !!off }, { success: "انجام شد" });
+      if (r) { w.close(); if (off && window.loadUsers) window.loadUsers(); }
+    };
+  };
+
+  /** Links to our own uploads become 7-day share links, so they also open for people without an account. */
+  window.wfCopyLink = async function (url) {
+    if (/\/uploads\/[^/?#]+/.test(url || "")) {
+      var r = await window.api("/api/share_file_link", { url: url }, { quiet: true });
+      if (r && r.url) {
+        await window.copyText(r.url);
+        window.showToast && window.showToast("لینک ۷ روزه کپی شد؛ برای کسی که حساب ندارد هم باز می‌شود", "success");
+        return;
+      }
+    }
+    window.copyText(url);
+  };
 })();

@@ -4,7 +4,12 @@ import fs from "fs";
 import path from "path";
 import { config } from "../../config.js";
 import { getBlobStore } from "../../store/db.js";
-import { extensionOf, mimeForFile, randomFileName, UPLOAD_EXTENSIONS } from "../../utils/files.js";
+import { extensionOf, isSafeFileName, mimeForFile, randomFileName, UPLOAD_EXTENSIONS } from "../../utils/files.js";
+import { clientOrgId, isClient } from "../../middleware/auth.js";
+import { rememberClientUpload, shareLink } from "../../utils/fileAccess.js";
+
+const absoluteUrl = (req: any, p: string) =>
+  `${req.protocol}://${req.get("x-forwarded-host") || req.get("host")}${config.basePath}${p}`;
 
 /**
  * Resumable, chunked uploads for big files (videos, raw footage, project files).
@@ -143,7 +148,18 @@ subRouter.post("/upload_complete", async (req: any, res) => {
     fs.rmSync(upload.file, { force: true });
     pending.delete(upload.id);
   }
+  if (isClient(req)) rememberClientUpload(clientOrgId(req), filename);
   res.json({ status: "success", url: "/uploads/" + filename, name: upload.name, size: upload.size, mime });
+});
+
+/** A 7-day link to one of our uploads, for people who have no account (staff only). */
+subRouter.post("/share_file_link", (req: any, res) => {
+  if (!req.user || isClient(req)) return res.status(403).json({ status: "error", message: "دسترسی ندارید" });
+  const m = /\/uploads\/([^/?#\s]+)/.exec(String(req.body?.url || ""));
+  const filename = m ? decodeURIComponent(m[1]) : "";
+  if (!filename || !isSafeFileName(filename)) return res.status(400).json({ status: "error", message: "لینک فایل نامعتبر است" });
+  const link = shareLink(filename);
+  res.json({ status: "success", url: absoluteUrl(req, link.url), expires: link.expires });
 });
 
 subRouter.post("/upload_cancel", (req: any, res) => {

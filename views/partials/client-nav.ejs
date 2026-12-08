@@ -18,6 +18,7 @@
     <% clientNavItems.forEach(function (n) { %>
         <a class="wf-btn <%= navCurrent === n[0] ? 'primary' : '' %>" href="<%= n[0] %>"<%- navCurrent === n[0] ? ' aria-current="page"' : '' %>><%= n[1] %><% if (n[3]) { %> <span class="wf-nav-count" data-count="<%= n[3] %>" hidden></span><% } %></a>
     <% }) %>
+    <button type="button" class="wf-btn" onclick="wfSecurity()" title="ورود دومرحله‌ای و خروج از دستگاه‌های دیگر"><i class=ai data-ic=lock></i> امنیت حساب</button>
 </nav>
 <!-- Phones: the four main sections stay at the bottom of the screen, the rest under «بیشتر». -->
 <nav class="wf-client-bottom no-print" aria-label="منوی اصلی">
@@ -37,6 +38,7 @@
         <% clientNavItems.filter(function (n) { return !n[4]; }).forEach(function (n) { %>
             <a role="menuitem" href="<%= n[0] %>" class="<%= navCurrent === n[0] ? 'on' : '' %>"><i class=ai data-ic=<%= n[2] %>></i> <%= n[1] %><% if (n[3]) { %> <span class="wf-nav-count" data-count="<%= n[3] %>" hidden></span><% } %></a>
         <% }) %>
+        <a role="menuitem" href="javascript:void(0)" onclick="document.getElementById('wfClientMore').setAttribute('hidden','');wfSecurity()"><i class=ai data-ic=lock></i> امنیت حساب</a>
     </div>
 </div>
 <script>

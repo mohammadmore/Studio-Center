@@ -1,3 +1,4 @@
+import { archiveBatchOperations, BATCH_KEEP_MAX } from "./archive.js";
 import {
   batch_operations,
   colleagues,
@@ -111,7 +112,8 @@ export function recordBulkAdd(user: any, table: string, items: any[], title: str
     is_undone: false,
   };
   batch_operations.unshift(op);
-  if (batch_operations.length > 500) batch_operations.splice(500);
+  // Beyond the limit, the oldest are archived (not dropped); see utils/archive.ts.
+  if (batch_operations.length > BATCH_KEEP_MAX) archiveBatchOperations();
   return op;
 }
 

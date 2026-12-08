@@ -241,11 +241,17 @@ subRouter.get("/client_todo", (req: any, res) => {
   res.json({ status: "success", data });
 });
 
+/** Managers see every card's conversation; other colleagues only those of cards they work on. */
+function staffMayTalk(req: any, item: any) {
+  if (hasPermission(req.user, ["depot", "client-portal", "organizations"])) return true;
+  return cardColleagueIds(item).includes(Number(req.user?.id));
+}
+
 /** A plain conversation under each content card, between the studio and the brand. */
 subRouter.get("/content_thread", (req: any, res) => {
   const item = findReviewable(req, res, req.query.id);
   if (!item) return;
-  if (!isClient(req) && !hasPermission(req.user, ["depot", "client-portal", "organizations", "my-projects"])) {
+  if (!isClient(req) && !staffMayTalk(req, item)) {
     return res.status(403).json({ status: "error", message: "عدم دسترسی" });
   }
   const thread = Array.isArray(item.thread) ? item.thread : [];
@@ -265,7 +271,7 @@ subRouter.get("/content_thread", (req: any, res) => {
 subRouter.post("/content_thread", (req: any, res) => {
   const item = findReviewable(req, res, req.body.id);
   if (!item) return;
-  if (!isClient(req) && !hasPermission(req.user, ["depot", "client-portal", "organizations", "my-projects"])) {
+  if (!isClient(req) && !staffMayTalk(req, item)) {
     return res.status(403).json({ status: "error", message: "عدم دسترسی" });
   }
   const body = typeof req.body.text === "string" ? req.body.text.trim().slice(0, 2000) : "";

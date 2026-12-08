@@ -1,3 +1,4 @@
+import { archiveOldHistory } from "./utils/archive.js";
 import { colleagues, invoices, leaves, notifications } from "./store/state.js";
 import { saveDatabase, withStorageLock } from "./store/db.js";
 import { addNotification } from "./utils/logger.js";
@@ -10,7 +11,7 @@ import { organizations, roles, settings } from "./store/state.js";
 import { getBlobStore } from "./store/db.js";
 import { shrinkExistingImages, type ImagePurpose } from "./utils/images.js";
 import { mimeForFile } from "./utils/files.js";
-import { runDailyBackup } from "./utils/backups.js";
+import { mirrorUploads, runDailyBackup } from "./utils/backups.js";
 
 const IMAGE_PASS = "v1";
 
@@ -102,12 +103,19 @@ export function startJobs() {
           checkStageDeadlines(),
           remindPendingClientReviews(),
           autoSendMonthlyReports(),
+          archiveOldHistory(),
         ].some(Boolean);
         if (changed) saveDatabase();
       });
       cleanupStaleUploads();
-      const backup = runDailyBackup();
-      if (backup) console.log(`Daily backup written: ${backup.name}`);
+      try {
+        const backup = runDailyBackup();
+        if (backup) console.log(`Daily backup written: ${backup.name}`);
+      } catch (e: any) {
+        console.error("Daily backup failed:", e?.message || e);
+      }
+      const mirrored = mirrorUploads();
+      if (mirrored) console.log(`Uploads backup: ${mirrored.copied} new file(s), ${mirrored.files} in total`);
     } catch (e) {
       console.error("Scheduled job failed:", e);
     }

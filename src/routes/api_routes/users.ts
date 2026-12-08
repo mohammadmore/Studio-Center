@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import { colleagues, organizations, roles } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
-import { effectiveAvatar, getRoleInfoForUser, hasPermission, isAdmin, normalizePasswordInput, passwordConfirmProblem, passwordFingerprint, passwordProblem, stripSecrets } from "../../utils/authUtils.js";
+import { effectiveAvatar, getRoleInfoForUser, hasPermission, isAdmin, normalizePasswordInput, passwordConfirmProblem, passwordProblem, sessionFingerprint, stripSecrets } from "../../utils/authUtils.js";
 import { nextId, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
 import { moveToRecycleBin } from "../../utils/contentUtils.js";
 
@@ -248,7 +248,7 @@ subRouter.post("/manage_users", checkPermission("add-user"), (req: any, res) => 
       target.passwordHash = bcrypt.hashSync(pw, 10);
       // Changing your own password keeps this browser signed in; other sessions of the account end.
       if (req.user && req.user.role_id !== "client" && req.user.id == target.id && req.session?.user) {
-        req.session.user = { ...req.session.user, pw: passwordFingerprint(target.passwordHash) };
+        req.session.user = { ...req.session.user, pw: sessionFingerprint(target) };
       }
     }
     if (role_id !== undefined && role_id !== "") {
@@ -292,11 +292,14 @@ subRouter.get("/get_colleagues", (req, res) => {
   // The system account created at install (id 1, "admin" by default; it can be renamed but
   // never deleted) is for system settings, not a person who works on content: it is left
   // out of every people list. Other people with the admin role take part as themselves.
+  const manager = hasPermission((req as any).user, ["add-user", "team"]);
   const mapped = colleagues.filter((c) => c.is_active !== 0 && c.id != SYSTEM_ACCOUNT_ID).map((c) => {
     // Bank and contact details are only needed by user managers.
-    const { shaba, ...rest } = withRoleName(c) as any;
+    const { shaba, phone, email, start_date, gender, ...rest } = withRoleName(c) as any;
+    // Contact and personal details only for the people who manage the team.
+    const personal = manager ? { phone, email, start_date, gender } : {};
     // Labour cost is salary information.
-    return hasPermission((req as any).user, "timesheet_report") ? { ...rest, hourly_cost: c.hourly_cost } : rest;
+    return hasPermission((req as any).user, "timesheet_report") ? { ...rest, ...personal, hourly_cost: c.hourly_cost } : { ...rest, ...personal };
   });
   res.json({ status: "success", users: mapped, data: mapped });
 });

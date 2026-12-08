@@ -230,10 +230,20 @@ export function passwordFingerprint(hash: unknown) {
   return typeof hash === "string" && hash ? hash.slice(-12) : "";
 }
 
+/**
+ * What a session cookie is checked against: the password and the account's "sign out
+ * everywhere" counter. Changing either ends every session made before.
+ */
+export function sessionFingerprint(account: any) {
+  const base = passwordFingerprint(account?.passwordHash);
+  const epoch = Number(account?.session_epoch) || 0;
+  return epoch ? `${base}~${epoch}` : base;
+}
+
 export function stripSecrets<T extends Record<string, any>>(record: T) {
   if (!record) return record;
   // ics_token is the only credential of a private calendar feed.
-  const { passwordHash, password, ics_token, ...safe } = record as any;
+  const { passwordHash, password, ics_token, totp_secret, totp_pending, totp_backup, totp_last_step, session_epoch, ...safe } = record as any;
   return safe as Omit<T, "passwordHash" | "password" | "ics_token">;
 }
 

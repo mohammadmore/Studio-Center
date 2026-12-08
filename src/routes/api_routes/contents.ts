@@ -101,9 +101,31 @@ function addRecurrences(card: any, interval: any, count: any) {
   }
 }
 
+/**
+ * The board list leaves out each card's history (activity log and edit history, the parts that
+ * keep growing); the card's panel loads it with /content_history when it is opened.
+ */
 subRouter.get("/get_depot_contents", checkPermission(CONTENT_PERMS), (req, res) => {
   const map = orgMap();
-  res.json({ status: "success", data: contents.map((c) => withOrg(c, map)) });
+  const data = contents.map((c) => {
+    const { activity_log, version_history, ...rest } = withOrg(c, map);
+    return { ...rest, history_lazy: true, activity_count: Array.isArray(activity_log) ? activity_log.length : 0 };
+  });
+  res.json({ status: "success", data });
+});
+
+subRouter.get("/content_history", (req: any, res) => {
+  const card = contents.find((c) => c.id == req.query.id);
+  if (!card) return res.status(404).json({ status: "error", message: "کارت یافت نشد" });
+  if (!canEditCard(req, card)) return forbidden(res);
+  res.json({
+    status: "success",
+    data: {
+      activity_log: Array.isArray(card.activity_log) ? card.activity_log : [],
+      version_history: Array.isArray(card.version_history) ? card.version_history : [],
+      activity_archived: Number(card.activity_archived) || 0,
+    },
+  });
 });
 
 subRouter.get("/get_my_projects", (req: any, res) => {

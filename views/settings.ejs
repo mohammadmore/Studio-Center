@@ -210,10 +210,11 @@
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                             <div>
                                 <h3 style="margin:0 0 4px; font-size:1.05rem;"><i class=ai data-ic=life-buoy></i> پشتیبان‌گیری از داده‌ها</h3>
-                                <div style="color:var(--text-gray); font-size:0.85rem; line-height:1.7;">هر روز یک نسخه‌ی فشرده از همه‌ی داده‌ها (کاربران، برندها، محتواها، فاکتورها و تنظیمات) خودکار ذخیره می‌شود و ۱۴ نسخه‌ی آخر نگه داشته می‌شود. فایل‌های آپلودشده در پشتیبان نیستند. بهتر است هر چند وقت یک نسخه را دانلود کنید و جای دیگری نگه دارید.</div>
+                                <div style="color:var(--text-gray); font-size:0.85rem; line-height:1.7;">هر روز یک نسخه‌ی فشرده از همه‌ی داده‌ها (کاربران، برندها، محتواها، فاکتورها و تنظیمات) خودکار ذخیره می‌شود و ۱۴ نسخه‌ی آخر نگه داشته می‌شود. از فایل‌های آپلودشده هم هفته‌ای یک بار کپی گرفته می‌شود (فقط فایل‌های تازه).</div>
                             </div>
                             <button type="button" class="btn-primary" id="backupNowBtn" onclick="createBackupNow()" style="padding:10px 16px;"><i class=ai data-ic=save></i> پشتیبان‌گیری الان</button>
                         </div>
+                        <div id="backupHealth" style="margin-top:12px;"></div>
                         <div id="backupList" style="margin-top:12px;"></div>
                     </div>
                     <form id="studioInfoForm" onsubmit="saveStudioInfo(event)">
@@ -1727,13 +1728,25 @@
         if (!res || res.status !== 'success') return;
         box.style.display = '';
         const list = res.data || [];
-        const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + ' مگابایت' : Math.max(1, Math.round(b / 1024)) + ' کیلوبایت';
+        const fmtSize = (b) => b > 1073741824 ? (b / 1073741824).toFixed(1) + ' گیگابایت' : b > 1048576 ? (b / 1048576).toFixed(1) + ' مگابایت' : Math.max(1, Math.round(b / 1024)) + ' کیلوبایت';
         const when = (iso) => new Date(iso).toLocaleString('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const h = res.health || {};
+        const faNum = (v) => window.toPersianDigits ? window.toPersianDigits(String(v)) : String(v);
+        const up = h.uploads || {};
+        document.getElementById('backupHealth').innerHTML =
+            (h.same_disk ? `<div style="background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.4); border-radius:10px; padding:10px 12px; font-size:0.85rem; line-height:1.8; margin-bottom:8px;"><i class=ai data-ic=triangle-alert></i> پشتیبان‌ها روی همان دیسکی هستند که خود سامانه روی آن است؛ اگر این دیسک خراب شود پشتیبان‌ها هم از بین می‌روند. هر هفته آخرین نسخه را دانلود کنید و جای دیگری نگه دارید${h.custom_dir ? '' : '، یا مسیر BACKUP_DIR را روی دیسک یا فضای دیگری تنظیم کنید'}.</div>` : '') +
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.88rem; padding:8px 12px; background:var(--card-bg); border:1px solid var(--border-color); border-radius:10px;">
+                <span><i class=ai data-ic=image></i> فایل‌های آپلودشده: ${up.remote ? 'روی سرویس ابری نگه‌داری می‌شوند' : (up.at ? `آخرین کپی ${escapeHtml(when(up.at))} — ${faNum(up.files || 0)} فایل` : 'هنوز کپی نشده')}${up.skipped_for_space ? ` <b style="color:var(--error-color)">(${faNum(up.skipped_for_space)} فایل به دلیل کمبود فضا کپی نشد)</b>` : ''}${h.free_bytes != null ? ` — فضای خالی: ${escapeHtml(faNum(fmtSize(h.free_bytes)))}` : ''}</span>
+                ${up.remote ? '' : '<button type="button" class="btn-outline" id="uploadsBackupBtn" onclick="backupUploadsNow()" style="padding:6px 12px;"><i class=ai data-ic=save></i> کپی فایل‌ها الان</button>'}
+            </div>`;
         document.getElementById('backupList').innerHTML = list.length
             ? '<div style="display:flex; flex-direction:column; gap:6px;">' + list.map((b, i) => `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; background:var(--card-bg); border:1px solid var(--border-color); border-radius:10px; flex-wrap:wrap;">
                     <span>${i === 0 ? '<i class="ai ai-fill" data-ic=circle style="color:#10b981"></i> ' : ''}${escapeHtml(when(b.created_at))} — ${escapeHtml(window.toPersianDigits ? window.toPersianDigits(fmtSize(b.size)) : fmtSize(b.size))}${b.manual ? ' <small style="color:var(--text-gray)">(دستی)</small>' : ''}</span>
-                    <a class="btn-outline" style="padding:6px 12px; text-decoration:none;" href="api/backups/download?name=${encodeURIComponent(b.name)}" download><i class=ai data-ic=download></i> دانلود</a>
+                    <span style="display:flex; gap:6px;">
+                        <a class="btn-outline" style="padding:6px 12px; text-decoration:none;" href="api/backups/download?name=${encodeURIComponent(b.name)}" download><i class=ai data-ic=download></i> دانلود</a>
+                        <button type="button" class="btn-outline" style="padding:6px 12px; color:var(--error-color);" onclick="restoreBackup(${jsAttr(b.name)}, ${jsAttr(when(b.created_at))})"><i class=ai data-ic=refresh-cw></i> بازگردانی</button>
+                    </span>
                 </div>`).join('') + '</div>'
             : '<div style="color:var(--text-gray); font-size:0.9rem;">هنوز پشتیبانی ساخته نشده است؛ اولین پشتیبان خودکار حداکثر یک ساعت بعد از راه‌اندازی ساخته می‌شود.</div>';
     }
@@ -1744,6 +1757,27 @@
         btn.disabled = false;
         if (res && res.status === 'success') { showToast('پشتیبان ساخته شد', 'success'); loadBackups(); }
         else showToast((res && res.message) || 'ساخت پشتیبان انجام نشد', 'error');
+    }
+    async function backupUploadsNow() {
+        const btn = document.getElementById('uploadsBackupBtn');
+        if (btn) btn.disabled = true;
+        const res = await window.api('/api/backups/uploads', {});
+        if (btn) btn.disabled = false;
+        if (res) { showToast(res.message || 'انجام شد', res.message && res.message.includes('کمبود') ? 'error' : 'success'); loadBackups(); }
+    }
+    async function restoreBackup(name, label) {
+        const typed = await window.wfPrompt('بازگردانی از پشتیبان', {
+            message: `همه‌ی داده‌های فعلی با نسخه‌ی ${label} جایگزین می‌شود و تغییرات بعد از آن از سامانه خارج می‌شود. قبل از بازگردانی، خودکار یک پشتیبان از وضعیت فعلی ساخته می‌شود تا در صورت اشتباه بتوانید با همان برگردید. فایل‌های آپلودشده دست نمی‌خورند.`,
+            label: 'برای تایید، کلمه‌ی «بازگردانی» را بنویسید',
+            okText: 'بازگردانی کن',
+            required: true,
+            validate: (v) => v === 'بازگردانی' ? '' : 'کلمه را دقیقاً «بازگردانی» بنویسید',
+        });
+        if (!typed) return;
+        const res = await window.api('/api/backups/restore', { name, confirm: typed });
+        if (!res) return;
+        showToast('داده‌ها بازگردانی شد؛ صفحه دوباره بارگذاری می‌شود', 'success');
+        setTimeout(() => location.reload(), 1500);
     }
     document.addEventListener('DOMContentLoaded', loadBackups);
 </script>

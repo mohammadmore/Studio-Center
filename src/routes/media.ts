@@ -3,6 +3,7 @@ import { LRUCache } from "lru-cache";
 import { getBlobStore } from "../store/db.js";
 import type { BlobKind, StoredBlob } from "../store/drivers/types.js";
 import { isInlineSafe, isSafeFileName, mimeForFile } from "../utils/files.js";
+import { mayReadUpload } from "../utils/fileAccess.js";
 
 const mediaRouter = express.Router();
 
@@ -17,11 +18,17 @@ function serve(kind: BlobKind) {
   return async (req: any, res: any) => {
     const filename = req.params.filename;
     if (!isSafeFileName(filename)) return res.status(404).send("Not found");
+    // Uploads open only for the people they belong to (see utils/fileAccess.ts).
+    if (kind === "uploads" && !mayReadUpload(req, filename)) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(req.user ? 404 : 401).send(req.user ? "Not found" : "Login required");
+    }
     const mime = mimeForFile(filename);
     const setHeaders = () => {
       res.setHeader("Content-Type", mime);
       res.setHeader("X-Content-Type-Options", "nosniff");
-      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      // Browsers may keep a copy, shared caches (proxies) may not: the file is not public.
+      res.setHeader("Cache-Control", kind === "uploads" ? "private, max-age=31536000, immutable" : "public, max-age=31536000, immutable");
       if (kind === "uploads" && (!isInlineSafe(mime) || req.query.download)) {
         res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       }

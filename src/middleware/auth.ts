@@ -6,7 +6,7 @@ import {
   getRoleInfoForUser,
   hasPermission,
   landingPageFor,
-  passwordFingerprint,
+  sessionFingerprint,
 } from "../utils/authUtils.js";
 import { organizations } from "../store/state.js";
 
@@ -23,7 +23,7 @@ export function loadSessionUser(req: any, res: any, next: any) {
     account &&
     account.is_active !== 0 &&
     account.is_active !== false &&
-    (user.pw === undefined || user.pw === passwordFingerprint(account.passwordHash));
+    (user.pw === undefined || user.pw === sessionFingerprint(account));
   if (!valid) {
     req.session = null;
     return next();
@@ -123,6 +123,12 @@ const CLIENT_API_ROUTES = [
   "/revision_tags",
   "/client_todo",
   "/content_thread",
+  "/security_status",
+  "/twofa_setup",
+  "/twofa_enable",
+  "/twofa_disable",
+  "/twofa_backup_codes",
+  "/logout_everywhere",
   "/get_org_report",
   "/get_orgs",
   "/get_collections",

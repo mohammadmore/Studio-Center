@@ -1,3 +1,4 @@
+import { archiveBatchOperations, BATCH_KEEP_MAX } from "../../utils/archive.js";
 import express from "express";
 import * as jalaali from "jalaali-js";
 import { batch_operations, colleagues, collections, contents, organizations, settings } from "../../store/state.js";
@@ -303,7 +304,7 @@ function recordUndo(req: any, before: any[], title: string, description: string)
     timestamp: new Date().toISOString(),
     is_undone: false,
   });
-  if (batch_operations.length > 300) batch_operations.splice(300);
+  if (batch_operations.length > BATCH_KEEP_MAX) archiveBatchOperations();
 }
 
 /** Saves what was filled on one card (and optionally the same value on the next cards). */

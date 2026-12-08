@@ -3,11 +3,14 @@ import path from "path";
 import zlib from "zlib";
 import { config } from "../config.js";
 import { snapshotState } from "../store/state.js";
+import { getBlobStore } from "../store/db.js";
+import { addNotification } from "./logger.js";
 
 /**
  * Automatic database backups: a gzipped JSON snapshot of every table, written once a day
  * (and on demand by an admin) into DATA_DIR/backups, keeping the newest KEEP files.
- * Uploaded files are not included. Credentials inside stay encrypted, and the encryption
+ * Uploaded files are copied separately, once a week, into DATA_DIR/backups/uploads (see
+ * mirrorUploads). Credentials inside stay encrypted, and the encryption
  * key (.secrets.key / SECRETS_KEY) is never copied into a backup.
  */
 const KEEP = 14;
@@ -45,11 +48,22 @@ function stamp(d = new Date()) {
 export function createBackup(manual = false) {
   const dir = backupDir();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const name = `backup-${stamp()}${manual ? "-manual" : ""}.json.gz`;
+  // Two backups in the same second (e.g. the safety copy made just before a restore) must
+  // never overwrite each other.
+  let when = Date.now();
+  let name = `backup-${stamp(new Date(when))}${manual ? "-manual" : ""}.json.gz`;
+  while (fs.existsSync(path.join(dir, name))) {
+    when += 1000;
+    name = `backup-${stamp(new Date(when))}${manual ? "-manual" : ""}.json.gz`;
+  }
   const payload = { format: "asva-studio-backup", version: 1, created_at: new Date().toISOString(), data: snapshotState() };
   const file = path.join(dir, name);
   const tmp = file + ".tmp";
-  fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify(payload)), { mode: 0o600 });
+  const gz = zlib.gzipSync(JSON.stringify(payload));
+  // A backup must never be what fills the disk (the database itself needs room to save).
+  const free = freeBytes(dir);
+  if (free !== null && free - gz.length < 100 * 1024 * 1024) throw new Error("LOW_DISK_SPACE");
+  fs.writeFileSync(tmp, gz, { mode: 0o600 });
   fs.renameSync(tmp, file);
   pruneBackups();
   return listBackups().find((b) => b.name === name)!;
@@ -77,4 +91,123 @@ export function backupPath(name: string) {
   if (!isBackupName(name)) return null;
   const file = path.join(backupDir(), name);
   return fs.existsSync(file) ? file : null;
+}
+
+/** Reads a backup file back into a snapshot (throws when it is not one of ours). */
+export function readBackup(name: string) {
+  const file = backupPath(name);
+  if (!file) throw new Error("not found");
+  const payload = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString("utf8"));
+  if (payload?.format !== "asva-studio-backup" || !payload.data || typeof payload.data !== "object") throw new Error("not a backup");
+  return payload;
+}
+
+// ───── Uploaded files ─────
+
+/** Space left on the disk that holds `dir` (null when the system cannot tell). */
+export function freeBytes(dir: string) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const st = (fs as any).statfsSync?.(dir);
+    return st ? Number(st.bavail) * Number(st.bsize) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Never fill the disk: this much is always left free for the database itself. */
+const RESERVE = 500 * 1024 * 1024;
+const MIRROR_EVERY_MS = 7 * 86400000;
+
+function uploadsMirrorDir() {
+  return path.join(backupDir(), "uploads");
+}
+
+function localUploadsDir() {
+  const probe = getBlobStore().localPath?.("uploads", "probe.txt");
+  if (probe !== undefined) return path.join(config.dataDir, "uploads");
+  return null;
+}
+
+function mirrorStatePath() {
+  return path.join(backupDir(), "uploads-mirror.json");
+}
+
+export function uploadsMirrorState(): { at?: string; files?: number; skipped_for_space?: number; error?: string } {
+  try {
+    return JSON.parse(fs.readFileSync(mirrorStatePath(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Copies uploaded files that are not in the backup copy yet. Uploads never change once stored
+ * (each has its own random name), so only new ones are copied, and files deleted from the
+ * panel stay in the copy. Stops before the disk gets too full and tells the admins.
+ */
+export function mirrorUploads(force = false) {
+  const src = localUploadsDir();
+  if (!src || !fs.existsSync(src)) return null; // A remote store (Firebase) keeps its own copies.
+  const last = uploadsMirrorState();
+  if (!force && last.at && Date.now() - Date.parse(last.at) < MIRROR_EVERY_MS) return null;
+  const dest = uploadsMirrorDir();
+  fs.mkdirSync(dest, { recursive: true, mode: 0o700 });
+  let copied = 0;
+  let skipped = 0;
+  for (const name of fs.readdirSync(src)) {
+    if (name.endsWith(".tmp")) continue;
+    const from = path.join(src, name);
+    const to = path.join(dest, name);
+    let st: fs.Stats;
+    try {
+      st = fs.statSync(from);
+      if (!st.isFile()) continue;
+      if (fs.existsSync(to) && fs.statSync(to).size === st.size) continue;
+    } catch {
+      continue;
+    }
+    const free = freeBytes(dest);
+    if (free !== null && free - st.size < RESERVE) {
+      skipped++;
+      continue;
+    }
+    try {
+      fs.copyFileSync(from, to);
+      copied++;
+    } catch (e) {
+      console.error("Copying an upload into the backup failed:", e);
+    }
+  }
+  const state = { at: new Date().toISOString(), files: fs.readdirSync(dest).length, copied, skipped_for_space: skipped };
+  fs.writeFileSync(mirrorStatePath(), JSON.stringify(state));
+  if (skipped) {
+    addNotification(
+      "فضای هاست برای پشتیبان فایل‌ها کافی نیست",
+      `${skipped.toLocaleString("fa-IR")} فایل آپلودشده به دلیل کمبود فضای دیسک در پشتیبان کپی نشد. فضای هاست را افزایش دهید یا BACKUP_DIR را به دیسک دیگری ببرید.`,
+      "admin",
+      null,
+      "/settings",
+      "security",
+    );
+  }
+  return state;
+}
+
+/** For the settings page: where backups live and whether that protects against a disk failure. */
+export function backupHealth() {
+  const dir = backupDir();
+  let sameDisk = true;
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    sameDisk = fs.statSync(dir).dev === fs.statSync(config.dataDir).dev;
+  } catch {
+    /* keep the cautious answer */
+  }
+  return {
+    same_disk: sameDisk,
+    custom_dir: !!process.env.BACKUP_DIR,
+    free_bytes: freeBytes(dir),
+    uploads: localUploadsDir() ? uploadsMirrorState() : { remote: true },
+  };
 }

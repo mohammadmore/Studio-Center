@@ -1,6 +1,7 @@
 import express from "express";
 import { decryptSecret, encryptSecret } from "../../utils/secrets.js";
-import { backupPath, createBackup, listBackups } from "../../utils/backups.js";
+import { backupHealth, backupPath, createBackup, listBackups, mirrorUploads, readBackup } from "../../utils/backups.js";
+import { applySnapshot } from "../../store/state.js";
 import { isAdmin } from "../../utils/authUtils.js";
 import { addAuditLog } from "../../utils/logger.js";
 import { colleagues, contents, organizations, roles, settings, tokens } from "../../store/state.js";
@@ -372,7 +373,52 @@ const adminOnly = (req: any, res: any, next: any) =>
   isAdmin(req.user) ? next() : res.status(403).json({ status: "error", message: "فقط مدیر کل به پشتیبان‌ها دسترسی دارد." });
 
 subRouter.get("/backups", adminOnly, (req, res) => {
-  res.json({ status: "success", data: listBackups() });
+  res.json({ status: "success", data: listBackups(), health: backupHealth() });
+});
+
+/** Copies new uploaded files into the backup now (normally once a week). */
+subRouter.post("/backups/uploads", adminOnly, (req: any, res) => {
+  try {
+    const state = mirrorUploads(true);
+    if (!state) return res.json({ status: "success", message: "فایل‌ها روی سرویس ابری نگه‌داری می‌شوند و پشتیبان جداگانه لازم ندارند." });
+    addAuditLog(req.user.username, "پشتیبان‌گیری از فایل‌های آپلودشده", req.ip);
+    res.json({
+      status: "success",
+      message: state.skipped_for_space ? "بخشی از فایل‌ها به دلیل کمبود فضای هاست کپی نشد" : "پشتیبان فایل‌ها به‌روز شد",
+      data: backupHealth(),
+    });
+  } catch (e) {
+    console.error("Uploads backup failed:", e);
+    res.status(500).json({ status: "error", message: "پشتیبان فایل‌ها انجام نشد؛ فضای هاست یا دسترسی پوشه را بررسی کنید." });
+  }
+});
+
+/**
+ * Replaces all current data with a backup. A fresh backup of the current data is made first,
+ * so the restore itself can be undone by restoring that one.
+ */
+subRouter.post("/backups/restore", adminOnly, (req: any, res) => {
+  const name = String(req.body?.name || "");
+  if (String(req.body?.confirm || "").trim() !== "بازگردانی") {
+    return res.status(400).json({ status: "error", message: "برای تایید، کلمه‌ی «بازگردانی» را بنویسید." });
+  }
+  let payload: any;
+  try {
+    payload = readBackup(name);
+  } catch {
+    return res.status(400).json({ status: "error", message: "این فایل پشتیبان پیدا نشد یا خراب است." });
+  }
+  let safety;
+  try {
+    safety = createBackup(true);
+  } catch (e) {
+    console.error("Pre-restore backup failed:", e);
+    return res.status(500).json({ status: "error", message: "پشتیبان از وضعیت فعلی ساخته نشد، پس بازگردانی انجام نشد (احتمالاً فضای هاست کم است)." });
+  }
+  applySnapshot(payload.data);
+  saveDatabase();
+  addAuditLog(req.user.username, `بازگردانی داده‌ها از پشتیبان ${name} (نسخه‌ی قبل از بازگردانی: ${safety.name})`, req.ip);
+  res.json({ status: "success", message: "داده‌ها بازگردانی شد", data: { safety_backup: safety.name } });
 });
 
 subRouter.post("/backups", adminOnly, (req: any, res) => {

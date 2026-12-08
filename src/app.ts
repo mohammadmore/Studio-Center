@@ -213,7 +213,16 @@ export function createApp() {
     }),
   );
   app.use(compression());
-  if (process.env.NODE_ENV !== "test") app.use(morgan("combined"));
+  // The access log never stores secrets that travel in links: calendar feed tokens and
+  // file share signatures are replaced with "***".
+  morgan.token("safe-url", (req: any) =>
+    String(req.originalUrl || req.url || "")
+      .replace(/(\/ics\/)[^/?#.]+/g, "$1***")
+      .replace(/([?&](?:s|token|key|code|password)=)[^&#]*/gi, "$1***"),
+  );
+  if (process.env.NODE_ENV !== "test") {
+    app.use(morgan(':remote-addr - :remote-user [:date[clf]] ":method :safe-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'));
+  }
 
   app.get("/healthz", (req, res) => {
     res.status(isDatabaseReady() ? 200 : 503).send(isDatabaseReady() ? "OK" : "starting");
@@ -272,8 +281,14 @@ export function createApp() {
     next();
   });
   app.use(express.static(path.join(config.appRoot, "center"), { index: false, cacheControl: false }));
-  app.use(express.json({ limit: "10mb" }));
-  app.use(express.urlencoded({ limit: "10mb", extended: true }));
+  // Ordinary saves are small; only uploads sent as text (images, fonts) and imports can be big.
+  const bigBody = /^\/api\/(upload_|bulk_|import|restore_|quick_fill)/;
+  const bigJson = express.json({ limit: "15mb" });
+  const smallJson = express.json({ limit: "2mb" });
+  const bigForm = express.urlencoded({ limit: "15mb", extended: true });
+  const smallForm = express.urlencoded({ limit: "2mb", extended: true });
+  app.use((req, res, next) => (bigBody.test(req.path) ? bigJson : smallJson)(req, res, next));
+  app.use((req, res, next) => (bigBody.test(req.path) ? bigForm : smallForm)(req, res, next));
   app.use(hpp());
   // After the body parser: the limit needs the username to recognise a trusted browser.
   app.use("/api/login", loginLimiter);

@@ -122,7 +122,7 @@
     .asva-profile-card { flex-wrap: wrap !important; row-gap: 8px !important; }
     .asva-profile-card > .asva-profile-links, .asva-profile-card > .asva-glass-toggle { flex: 0 0 100%; }
     .asva-profile-card > .asva-glass-toggle { justify-content: center; margin: 0 !important; }
-    .asva-profile-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 0; width: 100%; }
+    .asva-profile-links { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 0; width: 100%; }
     .asva-profile-links .wf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; width: 100%; padding: 5px 6px !important; font-size: 0.8rem; white-space: nowrap; box-sizing: border-box; }
     .asva-profile-links .wf-btn span { overflow: hidden; text-overflow: ellipsis; }
 
@@ -532,6 +532,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="asva-profile-links">
             <button type="button" class="wf-btn sm" onclick="openMyChannels()" title="دریافت اعلان در تلگرام و بله"><i class=ai data-ic=bell></i><span>اعلان‌ها</span></button>
             <button type="button" class="wf-btn sm" onclick="showIcsLink()" title="همگام‌سازی با تقویم گوشی"><i class=ai data-ic=calendar-days></i><span>تقویم</span></button>
+            <button type="button" class="wf-btn sm" onclick="wfSecurity()" title="ورود دومرحله‌ای و خروج از دستگاه‌های دیگر"><i class=ai data-ic=lock></i><span>امنیت</span></button>
         </div>
         <label class="asva-glass-toggle" title="سطح‌ها به‌جای شیشه‌ای، مات و یک‌دست نمایش داده می‌شوند">
             <input type="checkbox" onchange="window.asvaSetReduceGlass && window.asvaSetReduceGlass(this.checked)"> کاهش شفافیت

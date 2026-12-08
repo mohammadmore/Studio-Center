@@ -48,7 +48,8 @@ export function createJsonDriver(file: string, dataDir: string): StorageDriver {
     },
     async save(data) {
       await fs.promises.mkdir(dir, { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
+      // Unique per write: two overlapping saves (e.g. on shutdown) never share a temp file.
+      const tmp = `${file}.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.tmp`;
       const handle = await fs.promises.open(tmp, "w");
       try {
         await handle.writeFile(JSON.stringify(data));

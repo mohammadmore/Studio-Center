@@ -67,7 +67,7 @@ describe("chunked uploads", () => {
     const done = await agent.post("/api/upload_complete").send({ upload_id });
     assert.equal(done.body.status, "success");
     assert.match(done.body.url, /^\/uploads\/file_.*\.mp4$/);
-    const ranged = await request(app).get(done.body.url).set("Range", "bytes=0-99");
+    const ranged = await agent.get(done.body.url).set("Range", "bytes=0-99");
     assert.equal(ranged.status, 206);
     assert.equal(ranged.headers["content-length"], "100");
   });

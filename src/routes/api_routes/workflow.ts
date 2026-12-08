@@ -544,6 +544,11 @@ subRouter.post("/send_to_client", checkPermission(["depot", "my-projects", "cale
     const card = contents.find((c) => c.id == id);
     if (!card) continue;
     if (["client_review", "pending_client_review"].includes(card.status)) continue;
+    // Colleagues without board-wide rights may only send cards they work on.
+    if (!hasPermission(req.user, ["depot", "calendar"]) && !cardColleagueIds(card).includes(Number(req.user?.id))) {
+      blocked.push({ id: card.id, title: card.title, gaps: ["عدم دسترسی به این کارت"] });
+      continue;
+    }
     if (!canSendToClient(card, req.user)) {
       blocked.push({ id: card.id, title: card.title, gaps: ["تایید داخلی"] });
       continue;
