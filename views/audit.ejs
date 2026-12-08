@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
 <base href="<%= typeof BASE_URL !== 'undefined' ? BASE_URL + '/' : '/' %>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= STUDIO_NAME %> | تاریخچه فعالیت‌ها (Audit Trail)</title>
+    <title><%= STUDIO_NAME %> | تاریخچه فعالیت‌ها</title>
     <link rel="stylesheet" href="assets/css/style.css?v=6">
     <style>
         .audit-controls {
@@ -75,6 +75,11 @@
     display: block;
 }
 </style>
+<style>
+    /* Phone: the three tabs stay on one line and scroll sideways (they broke into three lines). */
+    .audit-tabs > * { flex: 0 0 auto; white-space: nowrap; }
+    @media (max-width: 768px) { .audit-tabs { overflow-x: auto; gap: 4px !important; -webkit-overflow-scrolling: touch; } .audit-tabs > * { padding: 10px 12px !important; font-size: .9rem !important; } }
+</style>
 </head>
 <body>
     <%- include('sidebar') %>
@@ -98,16 +103,16 @@
   stroke-linejoin="round"
 >
   <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
-</svg> <span>تاریخچه فعالیت‌ها (Audit Trail)</span></h1>
+</svg> <span>تاریخچه فعالیت‌ها</span></h1>
                                 <p class="page-subtitle">جعبه سیاه استودیو؛ ردیابی دقیق تمامی اقدامات کاربران استودیو</p>
             </div>
         </div>
 
         
-<div style="margin-bottom: 20px; border-bottom: 2px solid var(--border-color); display: flex; gap: 20px;">
+<div class="audit-tabs" style="margin-bottom: 20px; border-bottom: 2px solid var(--border-color); display: flex; gap: 20px;">
     <button onclick="switchTab('logs')" id="tab-logs" style="background: none; border: none; padding: 10px 20px; cursor: pointer; font-family: inherit; font-size: 1rem; font-weight: bold; color: var(--primary-color); border-bottom: 3px solid var(--primary-color);">لاگ سیستم</button>
     <a href="recycle_bin" id="tab-recycle" title="بازیابی یا حذف دائمی موارد حذف‌شده" style="display: inline-flex; align-items: center; padding: 10px 20px; font-size: 1rem; font-weight: bold; color: var(--text-gray); border-bottom: 3px solid transparent; text-decoration: none;">سطل زباله (حذفیات) <i class=ai data-ic=external-link></i></a>
-    <button onclick="switchTab('batch')" id="tab-batch" style="background: none; border: none; padding: 10px 20px; cursor: pointer; font-family: inherit; font-size: 1rem; font-weight: bold; color: var(--text-gray); border-bottom: 3px solid transparent;">تاریخچه فعالیت‌های من (Undo)</button>
+    <button onclick="switchTab('batch')" id="tab-batch" style="background: none; border: none; padding: 10px 20px; cursor: pointer; font-family: inherit; font-size: 1rem; font-weight: bold; color: var(--text-gray); border-bottom: 3px solid transparent;">تاریخچه فعالیت‌های من</button>
 </div>
 
 <div id="logs-panel">
@@ -153,7 +158,7 @@
                         <th>توضیحات</th>
                         <th>تاریخ و زمان</th>
                         <th>وضعیت</th>
-                        <th>عملیات (Undo)</th>
+                        <th>بازگرداندن</th>
                     </tr>
                 </thead>
                 <tbody id="batch-table-body">
@@ -206,7 +211,7 @@
                         <td style="direction: ltr; text-align: right;">${escapeHtml(date)}</td>
                         <td >${statusHtml}</td>
                                                 <td style="text-align: left;">
-                            ${!item.is_undone ? `<button onclick="undoBatch('${item.id}')" style="width: 155px; justify-content: center; display: inline-flex; background: var(--error-color); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">لغو عملیات (Undo)</button>` : `<button onclick="redoBatch('${item.id}')" style="width: 155px; justify-content: center; display: inline-flex; background: var(--primary-color); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">بازگردانی عملیات (Redo)</button>`}
+                            ${!item.is_undone ? `<button onclick="undoBatch('${item.id}')" style="width: 155px; justify-content: center; display: inline-flex; background: var(--error-color); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">لغو عملیات</button>` : `<button onclick="redoBatch('${item.id}')" style="width: 155px; justify-content: center; display: inline-flex; background: var(--primary-color); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">انجام دوباره</button>`}
                         </td>
                     </tr>`;
                 });
@@ -220,7 +225,7 @@
     }
     
     async function redoBatch(batchId) {
-        if (!(await window.customConfirm('آیا از بازگردانی (Redo) این عملیات اطمینان دارید؟ تغییرات مجدداً اعمال خواهند شد.'))) return;
+        if (!(await window.customConfirm('آیا از انجام دوباره‌ی این عملیات اطمینان دارید؟ تغییرات مجدداً اعمال خواهند شد.'))) return;
         try {
             const res = await fetch('/api/redo_batch_operation', {
                 method: 'POST',
@@ -278,7 +283,7 @@
                 allLogs = data.data || [];
 
                 if(allLogs.length === 0) {
-                    container.innerHTML = '<div style="text-align:center; padding: 50px; color: gray;">هیچ فعالیتی ثبت نشده است.</div>';
+                    container.innerHTML = '<div style="text-align:center; padding: 50px; color: var(--text-muted);">هیچ فعالیتی ثبت نشده است.</div>';
                     return;
                 }
 
@@ -304,7 +309,7 @@
             const container = document.getElementById('logsContainer');
             container.innerHTML = '';
             if (logsArray.length === 0) {
-                container.innerHTML = '<div style="text-align:center; padding: 50px; color: gray;">فعالیتی یافت نشد.</div>';
+                container.innerHTML = '<div style="text-align:center; padding: 50px; color: var(--text-muted);">فعالیتی یافت نشد.</div>';
                 return;
             }
             logsArray.forEach(log => {
@@ -390,6 +395,8 @@ container.insertAdjacentHTML('beforeend', `
                 let textMatch = text.includes(query);
                 // By default only changes to data are listed; page visits on request.
                 const isVisit = /بازدید از صفحه/.test(log.innerText);
+                // Older entries of background bookkeeping (recorded with technical names).
+                if (/quick_fill_seen|my_ui_prefs|check_assignment/.test(log.innerText)) { log.style.display = 'none'; return; }
                 if (isVisit && !document.getElementById('showVisits').checked) { log.style.display = 'none'; return; }
                 let userMatch = userFilter === '' || (username || '').trim() === userFilter.trim();
                 

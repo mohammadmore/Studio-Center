@@ -56,7 +56,7 @@
             const res = await api('/api/requests?' + q);
             items = (res && res.data) || [];
             const box = document.getElementById('list');
-            if (!items.length) { box.innerHTML = '<div class="wf-empty" style="grid-column:1/-1">درخواستی با این فیلتر وجود ندارد.</div>'; return; }
+            if (!items.length) { box.innerHTML = window.asvaEmpty({ icon: 'inbox', title: 'درخواستی نیست', text: 'درخواستی با این فیلترها پیدا نشد. فیلتر وضعیت را «همه» کنید یا درخواست تازه‌ای از طرف برند ثبت کنید.' }); return; }
             box.innerHTML = items.map(r => `
                 <div class="wf-card" style="cursor:pointer" onclick="openDetail(${r.id})" tabindex="0" onkeydown="if(event.key==='Enter')openDetail(${r.id})">
                     <div class="wf-row between"><b>${escapeHtml(r.title)}</b>${statusChip(r.status_fa, TONE[r.status])}</div>

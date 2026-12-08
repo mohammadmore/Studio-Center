@@ -134,3 +134,14 @@ button[style*="background: var(--warning-color)"], a[style*="background: var(--w
 /* Brighter text on tinted buttons in the dark theme (these classes outrank the :where rule above). */
 [data-theme="dark"] .gbtn.soft, [data-theme="dark"] .wf-btn.danger:not(.solid) { color: color-mix(in srgb, var(--t) 55%, white) !important; }
 [data-theme="dark"] .gbtn.soft.neutral { color: #e2e8f0 !important; }
+
+/* Dark theme: a red/orange tint over the dark base turned muddy brown. Tinted buttons are a
+   neutral glass with coloured text and a coloured edge instead (template cards keep theirs). */
+[data-theme="dark"] :where(.gbtn.soft, .btn-danger-light, .btn-delete, .btn-delete-perm, .wf-btn.danger:not(.solid), .btn-edit) {
+  background-image: var(--gb-sheen), linear-gradient(135deg, color-mix(in srgb, var(--t) 10%, transparent), color-mix(in srgb, var(--t) 4%, transparent)), linear-gradient(rgba(30, 41, 59, 0.78), rgba(30, 41, 59, 0.78)) !important;
+  border-color: color-mix(in srgb, var(--t) 55%, transparent) !important;
+}
+[data-theme="dark"] :where(.gbtn.soft, .btn-danger-light, .btn-delete, .btn-delete-perm, .wf-btn.danger:not(.solid), .btn-edit):hover:not(:disabled) {
+  background-image: var(--gb-sheen), linear-gradient(135deg, color-mix(in srgb, var(--t) 20%, transparent), color-mix(in srgb, var(--t) 9%, transparent)), linear-gradient(rgba(30, 41, 59, 0.85), rgba(30, 41, 59, 0.85)) !important;
+  color: color-mix(in srgb, var(--t) 40%, white) !important;
+}

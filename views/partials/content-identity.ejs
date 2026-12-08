@@ -188,7 +188,7 @@ window.cardHasChanges = function () {
 
 /** The "team" list of a card (also redrawn when a stage owner joins the team). */
 window.cardTeamHtml = function (item) {
-    let teamHtml = '<div style="color: #94a3b8; font-size: 0.9rem;">تیمی اختصاص نیافته</div>';
+    let teamHtml = '<div style="color: var(--text-muted); font-size: 0.9rem;">تیمی اختصاص نیافته</div>';
     if (item.assigned_colleagues && item.assigned_colleagues.length > 0) {
         teamHtml = '<div style="display:flex; flex-wrap:wrap; gap:8px;">' + item.assigned_colleagues.map(name => {
             const coll = (window.allColleagues || []).find(c => c.full_name === name);
@@ -208,13 +208,13 @@ function openContentDetails(id, editMode = false) {
     const item = window.allDepotItems.find(i => i.id == id);
     if (!item) { closeDetailsModal(); return; }
 
-    let stagesHtml = '<div style="color: #94a3b8; font-size: 0.9rem;">مرحله‌ای تعریف نشده</div>';
+    let stagesHtml = '<div style="color: var(--text-muted); font-size: 0.9rem;">مرحله‌ای تعریف نشده</div>';
     if (item.stages && item.stages.length > 0) {
         let completed = item.completed_stages || [];
         stagesHtml = '<div style="display: flex; flex-direction: column; gap: 8px;">' + 
             item.stages.map(s => {
                 const isChecked = completed.includes(s) ? 'checked' : '';
-                const style = isChecked ? 'text-decoration: line-through; color: #94a3b8;' : 'color: var(--text-gray); font-weight: bold;';
+                const style = isChecked ? 'text-decoration: line-through; color: var(--text-muted);' : 'color: var(--text-gray); font-weight: bold;';
                 return `<label class="stage-tick" style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: rgba(128, 128, 128, 0.05); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color);" onclick="event.stopPropagation()">
                             <input type="checkbox" ${escapeHtml(isChecked)} onchange="toggleStage(${item.id}, ${jsAttr(s)}, this.checked, this)">
                             <span class="stage-name" style="${style}">${escapeHtml(s)}</span>
@@ -226,7 +226,7 @@ function openContentDetails(id, editMode = false) {
     }
 
     
-    let mgrDisplay = '<span style="color:#94a3b8">تعیین نشده</span>';
+    let mgrDisplay = '<span style="color:var(--text-muted)">تعیین نشده</span>';
     if (item.project_manager) {
         const mgr = (window.allColleagues || []).find(c => c.full_name === item.project_manager);
         const mAvatar = mgr && mgr.avatar_url ? mgr.avatar_url : initialsAvatar(item.project_manager);
@@ -235,7 +235,7 @@ function openContentDetails(id, editMode = false) {
     
     let teamHtml = window.cardTeamHtml(item);
     
-    let platformsHtml = '<div style="color: #94a3b8; font-size: 0.9rem;">پلتفرمی مشخص نشده</div>';
+    let platformsHtml = '<div style="color: var(--text-muted); font-size: 0.9rem;">پلتفرمی مشخص نشده</div>';
     if (item.publish_platforms && item.publish_platforms.length > 0) {
         platformsHtml = item.publish_platforms.map(p => {
             const platformSetting = window.allSettings?.platform?.find(sp => sp.setting_key === p);
@@ -290,7 +290,7 @@ function openContentDetails(id, editMode = false) {
                 `;
             }).join(' ');
         } else {
-            linksHtml = '<span style="font-size:0.9rem; color:#94a3b8;">لینکی ثبت نشده</span>';
+            linksHtml = '<span style="font-size:0.9rem; color:var(--text-muted);">لینکی ثبت نشده</span>';
         }
         
         return `
@@ -425,7 +425,7 @@ function openContentDetails(id, editMode = false) {
 
     let fieldsHtml = '';
     if (!editMode) {
-        let colTitle = '<span style="color:#94a3b8">مشخص نشده</span>';
+        let colTitle = '<span style="color:var(--text-muted)">مشخص نشده</span>';
         if (item.collection_id) {
             const foundCol = (window.allCollections || []).find(c => c.id == item.collection_id || c.title == item.collection_id);
             if (foundCol) colTitle = escapeHtml(foundCol.title);
@@ -433,7 +433,7 @@ function openContentDetails(id, editMode = false) {
         }
         fieldsHtml = `
             <div style="display: flex; flex-direction: column; gap: 16px;">
-                <div><strong style="color: var(--text-gray); font-size:0.85rem;">سازمان / کارفرما:</strong> <div style="margin-top:4px; display:inline-flex; align-items:center; gap:6px;">${item.org_logo ? `<img alt="" src="${escapeHtml(safeUrl(item.org_logo))}" style="width:48px; height:48px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-radius:50%; object-fit:cover;" loading="lazy">` : '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>'} ${item.org_name ? escapeHtml(item.org_name) : '<span style="color:#94a3b8">مشخص نشده</span>'}</div></div>
+                <div><strong style="color: var(--text-gray); font-size:0.85rem;">سازمان / کارفرما:</strong> <div style="margin-top:4px; display:inline-flex; align-items:center; gap:6px;">${item.org_logo ? `<img alt="" src="${escapeHtml(safeUrl(item.org_logo))}" style="width:48px; height:48px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-radius:50%; object-fit:cover;" loading="lazy">` : '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>'} ${item.org_name ? escapeHtml(item.org_name) : '<span style="color:var(--text-muted)">مشخص نشده</span>'}</div></div>
                 <div><strong style="color: var(--text-gray); font-size:0.85rem;">نوع محتوا:</strong> <div style="margin-top:4px;"><span style="background:rgba(99, 102, 241, 0.15); color:var(--primary-color); padding:4px 10px; border-radius:6px; font-weight:bold;">${escapeHtml(item.content_type || 'نامشخص')}</span></div></div>
                 
                 <div><strong style="color: var(--text-gray); font-size:0.85rem;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> مجموعه (آلبوم):</strong> <div style="margin-top:4px;">${colTitle}</div></div>
@@ -957,7 +957,7 @@ function paintStageRow(cb, done, busy) {
     const row = cb && cb.closest('.stage-tick');
     if (!row) return;
     const name = row.querySelector('.stage-name');
-    if (name) name.style.cssText = done ? 'text-decoration: line-through; color: #94a3b8;' : 'color: var(--text-gray); font-weight: bold;';
+    if (name) name.style.cssText = done ? 'text-decoration: line-through; color: var(--text-muted);' : 'color: var(--text-gray); font-weight: bold;';
     const b = row.querySelector('.stage-busy');
     if (b) b.textContent = busy ? 'در حال ذخیره…' : '';
     cb.disabled = !!busy;
@@ -1032,7 +1032,7 @@ window.toEnglishDigits = function (str) {
 // Returns safe HTML: every value is escaped here, so callers insert it as is.
 window.formatPublishDate = function(dateStr, timeStr) {
     let timePart = timeStr ? ' - ساعت ' + timeStr : '';
-    if (!dateStr) return '<span style="color:#94a3b8">تعیین نشده</span>';
+    if (!dateStr) return '<span style="color:var(--text-muted)">تعیین نشده</span>';
     const parts = window.toEnglishDigits(dateStr).split('/');
     if (parts.length === 3 && window.jalaali) {
         const y = parseInt(parts[0]);

@@ -41,7 +41,7 @@
                 const container = document.getElementById('binContainer');
                 if (res.status === 'success') {
                     if (res.data.length === 0) {
-                        container.innerHTML = '<div style="padding:50px; text-align:center; color: var(--text-gray); grid-column: 1 / -1;">سطل زباله خالی است</div>';
+                        container.innerHTML = window.asvaEmpty({ icon: 'trash-2', title: 'سطل زباله خالی است', text: 'هر چیزی که حذف شود تا مدتی اینجا می‌ماند و می‌توانید برش گردانید.' });
                         return;
                     }
                     

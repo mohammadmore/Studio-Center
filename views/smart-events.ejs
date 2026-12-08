@@ -395,9 +395,9 @@
         </div>
 
         <div class="calendar-container">
-            <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
-                <label style="font-weight: bold; color: var(--primary-color);">انتخاب سازمان برای مشاهده تقویم:</label>
-                <select id="viewOrgSelector" onchange="renderCalendar()" style="padding: 8px 15px; border-radius: 6px; border: 1px solid #ddd; width: 300px;">
+            <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 8px 15px; flex-wrap: wrap;">
+                <label for="viewOrgSelector" style="font-weight: bold; color: var(--primary-color); white-space: nowrap;">تقویم کدام سازمان؟</label>
+                <select id="viewOrgSelector" class="form-control" onchange="renderCalendar()" style="padding: 8px 15px; border-radius: 8px; width: 300px; max-width: 100%; flex: 1 1 220px;">
                     <option value="">تقویم عمومی (همه سازمان‌ها)</option>
                 </select>
             </div>
@@ -823,7 +823,7 @@
             });
 
             if (!hasItems) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:30px; color:#94a3b8;">رویدادی برای این ماه ثبت نشده است</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:30px; color:var(--text-muted);">رویدادی برای این ماه ثبت نشده است</td></tr>';
             }
         }
 
@@ -1068,7 +1068,7 @@
                     `);
                 });
             } else {
-                list.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 10px;">مناسبتی برای این روز ثبت نشده است.</div>';
+                list.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 10px;">مناسبتی برای این روز ثبت نشده است.</div>';
             }
             
             document.getElementById('dayDetailModal').style.display = 'flex';

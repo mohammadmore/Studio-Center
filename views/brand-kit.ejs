@@ -40,7 +40,7 @@
             sel.innerHTML = optionList(orgs, 'id', 'org_name');
             const want = new URLSearchParams(location.search).get('org_id');
             if (want) sel.value = want;
-            if (!orgs.length) { document.getElementById('kit').innerHTML = '<div class="wf-card wf-empty">ابتدا یک برند ثبت کنید.</div>'; return; }
+            if (!orgs.length) { document.getElementById('kit').innerHTML = window.asvaEmpty({ icon: 'palette', title: 'هنوز برندی ثبت نشده است', text: 'کیت برند (لوگو، رنگ‌ها، فونت‌ها و نکات) برای هر برند جدا نگه داشته می‌شود.', action: { label: 'افزودن برند', href: 'organizations' } }); return; }
         }
         load();
     }

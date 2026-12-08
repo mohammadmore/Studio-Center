@@ -119,7 +119,7 @@
                 list.innerHTML = '';
                 
                 if(orgs.length === 0) {
-                    list.innerHTML = '<div style="text-align: center; padding: 50px; color: gray;">هیچ کارفرمایی ثبت نشده است.</div>';
+                    list.innerHTML = window.asvaEmpty({ icon: 'building-2', title: 'هنوز کارفرمایی ثبت نشده است', text: 'بعد از افزودن برند، لینک پورتال اختصاصی او همین‌جا ساخته می‌شود.', action: { label: 'افزودن برند', href: 'organizations' } });
                     return;
                 }
 

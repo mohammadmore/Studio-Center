@@ -562,6 +562,24 @@
     if (!r.ok) notify("تاریخ نامعتبر است. آن را به شکل ۱۴۰۵/۰۹/۰۳ بنویسید یا از تقویم انتخاب کنید.", "error");
   }, true);
 
+  // ---------- empty states ----------
+  /**
+   * One look for "nothing here yet" on every page: icon, title, a line of help and, when there
+   * is an obvious next step, a button. opts: { icon, title, text, action: { label, href | onclick } }.
+   */
+  window.asvaEmpty = function (opts) {
+    opts = opts || {};
+    var e = window.escapeHtml;
+    var a = opts.action;
+    var btn = !a ? "" : a.href
+      ? '<a class="btn-primary" href="' + e(a.href) + '">' + e(a.label) + "</a>"
+      : '<button type="button" class="btn-primary" onclick="' + e(a.onclick || "") + '">' + e(a.label) + "</button>";
+    return '<div class="asva-empty"' + (opts.wide !== false ? ' style="grid-column:1/-1"' : "") + '>' +
+      '<div class="asva-empty-ic"><i class=ai data-ic=' + e(opts.icon || "inbox") + "></i></div>" +
+      "<b>" + e(opts.title || "چیزی برای نمایش نیست") + "</b>" +
+      (opts.text ? "<p>" + e(opts.text) + "</p>" : "") + btn + "</div>";
+  };
+
   // ---------- dialogs ----------
   // Many dialogs are built in page scripts with inline styles (half-transparent card colour, no
   // blur, text in an undefined colour). Whenever a full-screen overlay shows up, it and its panel

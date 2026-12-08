@@ -18,6 +18,9 @@
         .fin-title { font-size: 1.1rem; color: var(--text-gray); margin-bottom: 15px; font-weight: bold; }
         .fin-amount { font-size: 2.2rem; font-weight: 900; color: var(--text-dark); margin-bottom: 5px; }
         .fin-currency { font-size: 1rem; color: var(--text-gray); }
+        /* «۰ تومان» on one line: a lone Persian zero above the unit looked like a missing value. */
+        .fin-amount, .fin-currency { display: inline-block; vertical-align: baseline; }
+        .fin-currency { margin-inline-start: 6px; }
         
         .expense-table { width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); }
         .expense-table th { background: rgba(128, 128, 128, 0.05); padding: 15px; text-align: right; border-bottom: 2px solid var(--border-color); color: var(--text-dark); }
@@ -77,7 +80,7 @@
             </div>
             
             <div class="fin-card card-profit">
-                <div class="fin-title">سود خالص سیستم (Net Profit)</div>
+                <div class="fin-title">سود خالص استودیو</div>
                 <div class="fin-amount" id="valProfit" style="color: var(--success-color);">۰</div>
                 <div class="fin-currency">تومان</div>
             </div>
@@ -136,7 +139,7 @@
                             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--text-gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.5; margin-bottom: 12px;"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                                 <div style="color: var(--text-gray); font-size: 1.1rem; font-weight: bold; margin-bottom: 4px;">هزینه‌ای ثبت نشده است</div>
-                                <div style="color: #94a3b8; font-size: 0.9rem;">هزینه‌های ثبت شده روی محتوا‌های دپو در این جدول نمایش داده می‌شوند.</div>
+                                <div style="color: var(--text-muted); font-size: 0.9rem;">هزینه‌های ثبت شده روی محتوا‌های دپو در این جدول نمایش داده می‌شوند.</div>
                             </div>
                         </td></tr>`;
                     } else {

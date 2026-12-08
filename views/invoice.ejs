@@ -197,7 +197,7 @@
             
             const display = container.querySelector('.multi-select-display');
             if (newValue === '') {
-                display.innerHTML = '<span style="color:#9ca3af; font-size:0.85rem;">بدون تغییر</span>';
+                display.innerHTML = '<span style="color:var(--text-muted); font-size:0.85rem;">بدون تغییر</span>';
             } else if (newValue === 'بدون پلتفرم') {
                 display.innerHTML = '<span class="multi-select-tag">بدون پلتفرم</span>';
             } else {
@@ -330,7 +330,7 @@
         <div class="no-print" style="background: var(--card-bg); padding: 15px 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 30px;">
             <label style="font-weight: bold; display: flex; align-items: center; gap: 10px; cursor: pointer;">
                 <input type="checkbox" id="showHeader" checked onchange="toggleInvoiceParts()">
-                نمایش سربرگ و مشخصات استودیو (Header)
+                نمایش سربرگ و مشخصات استودیو
             </label>
             
             <label style="font-weight: bold; display: flex; align-items: center; gap: 10px; cursor: pointer; margin-top: 15px; color: var(--primary-color);">
@@ -407,7 +407,7 @@
                         <div class="multi-select" id="bulkPlatformContainer">
                             <input type="hidden" id="bulkPlatformValue" value="">
                             <div class="multi-select-display" onclick="toggleMultiSelect(this)">
-                                <span style="color:#9ca3af; font-size:0.85rem;">بدون تغییر</span>
+                                <span style="color:var(--text-muted); font-size:0.85rem;">بدون تغییر</span>
                             </div>
                             <div class="multi-select-dropdown" id="bulkPlatformDropdown">
                                 <!-- Populated dynamically -->
@@ -1509,7 +1509,7 @@
             if (updated) {
                 // Clear the inputs
                 document.getElementById('bulkPlatformValue').value = '';
-                document.querySelector('#bulkPlatformContainer .multi-select-display').innerHTML = '<span style="color:#9ca3af; font-size:0.85rem;">بدون تغییر</span>';
+                document.querySelector('#bulkPlatformContainer .multi-select-display').innerHTML = '<span style="color:var(--text-muted); font-size:0.85rem;">بدون تغییر</span>';
                 document.querySelectorAll('#bulkPlatformContainer input[type="checkbox"]').forEach(cb => cb.checked = false);
                 document.getElementById('bulkQty').value = '';
                 document.getElementById('bulkPrice').value = '';

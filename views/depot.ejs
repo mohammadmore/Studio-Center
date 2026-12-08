@@ -871,7 +871,7 @@ async function submitBatchEdit() {
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
             <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 8px;">عملکرد (Action)</label>
+                <label style="font-weight: bold; display: block; margin-bottom: 8px;">کار گروهی</label>
                 <select id="batchAction" onchange="toggleBatchFields()" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; background: var(--card-bg);">
                     <option value="">-- انتخاب کنید --</option>
                     <option value="delete">حذف گروهی</option>
@@ -1412,7 +1412,7 @@ function renderKanbanBoard(allItems) {
             cardsHtml = `<div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 10px; text-align: center; margin-top: 10px;">
                 <svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5; margin-bottom:10px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                 <div style="color: var(--text-gray); font-size: 0.9rem; font-weight:bold; margin-bottom:6px;">دپوی محتوا خالی است</div>
-                <div style="color: #94a3b8; font-size: 0.8rem; line-height: 1.5; margin-bottom: 15px;">برای شروع، محتوا‌های خود را به صورت تکی یا گروهی تزریق کنید.</div>
+                <div style="color: var(--text-muted); font-size: 0.8rem; line-height: 1.5; margin-bottom: 15px;">برای شروع، محتوا‌های خود را به صورت تکی یا گروهی تزریق کنید.</div>
                 <div class="empty-cta">
                 <button type="button" class="btn-primary" onclick="openExcelModal()">
                     <svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -1425,7 +1425,7 @@ function renderKanbanBoard(allItems) {
                 </div>
             </div>`;
         } else if (colItems.length === 0) {
-            cardsHtml = '<div style="text-align:center; color:#94a3b8; padding:20px; font-size:0.9rem;" class="empty-state">خالی</div>';
+            cardsHtml = '<div style="text-align:center; color:var(--text-muted); padding:20px; font-size:0.9rem;" class="empty-state">خالی</div>';
         } else {
             // After a redraw, a column keeps the cards the user had already opened with «نمایش بیشتر».
             const prevShown = (window.__depotPrevShown || {})[colKey || statusKey] || 0;
@@ -1455,7 +1455,7 @@ function renderKanbanBoard(allItems) {
                     }
                 }
                 
-                let mgrDisplay = '<span style="color:#94a3b8">تعیین نشده</span>';
+                let mgrDisplay = '<span style="color:var(--text-muted)">تعیین نشده</span>';
                 if (item.project_manager) {
                     const mgr = (window.allColleagues || []).find(c => c.full_name === item.project_manager);
                     const mAvatar = mgr && mgr.avatar_url ? mgr.avatar_url : initialsAvatar(item.project_manager);
@@ -1519,7 +1519,7 @@ function renderKanbanBoard(allItems) {
                         })()}
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; border-top: 1px solid var(--border-color); padding-top: 10px;">
                             <small style="background:rgba(99, 102, 241, 0.15); color:var(--primary-color); padding:4px 8px; border-radius:6px; font-size:0.75rem; font-weight:bold;">${escapeHtml(item.content_type || 'نامشخص')}</small>
-                            <span style="font-size:0.75rem; color:#94a3b8; font-weight:bold;">کد #${window.toPersianDigits(item.id)}</span>
+                            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:bold;">کد #${window.toPersianDigits(item.id)}</span>
                         </div>
                     </div>
                 `;
@@ -1767,7 +1767,7 @@ async function confirmStageTransition(id, newStatusId, newStatusName) {
 
                         // Add 'خالی' to source if empty
                         if (oldColBody && oldColBody.querySelectorAll('.task-card').length === 0) {
-                            oldColBody.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:20px; font-size:0.9rem;" class="empty-state">خالی</div>';
+                            oldColBody.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px; font-size:0.9rem;" class="empty-state">خالی</div>';
                         }
 
                         const oldCountSpan = document.getElementById(`col-count-${escapeHtml(oldStatus)}`);

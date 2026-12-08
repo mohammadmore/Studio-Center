@@ -297,3 +297,66 @@ html.reduce-glass *, html.reduce-glass *::before, html.reduce-glass *::after {
 /* Dialog close buttons («×») were a pale grey on the light dialog surface. */
 :is(.asva-dialog-surface, .modal-content, .modal-box, .wf-modal) :is(.close-btn, .close-modal, .wf-x) { color: var(--text-gray) !important; opacity: 1 !important; background: transparent !important; border: none !important; cursor: pointer; }
 :is(.asva-dialog-surface, .modal-content, .modal-box, .wf-modal) :is(.close-btn, .close-modal, .wf-x):hover { color: var(--text-dark) !important; }
+
+/* ───────── Dark theme: white text on the (light) primary colour ─────────
+ * In the dark theme the primary colour is a light violet; white text on it was hard to read
+ * (column counters in the depot, active tabs, selected chips). Filled surfaces use a deeper
+ * shade of it; the primary colour as text colour stays as it is. */
+[data-theme="dark"] {
+  --primary-fill: color-mix(in srgb, var(--primary-color) 62%, #1e1b4b);
+}
+[data-theme="dark"] :is(.wf-tab.active, [id^="col-count-"], .qf-opt.on),
+[data-theme="dark"] [style*="background: var(--primary-color)"][style*="color: #fff"],
+[data-theme="dark"] [style*="background: var(--primary-color, var(--primary-color))"],
+[data-theme="dark"] [style*="background:var(--primary-color)"][style*="color:#fff"] {
+  background: var(--primary-fill) !important;
+  color: #fff !important;
+}
+/* Tab rows everywhere: tabs keep their size; on phones the row scrolls sideways. */
+.wf-tabs > * { flex: 0 0 auto; }
+@media (max-width: 768px) { .wf-tabs { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; } }
+
+/* ───────── Empty states: one look everywhere ───────── */
+.asva-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 40px 20px; margin: 4px 0;
+  background: var(--card-bg); border: 1px dashed color-mix(in srgb, var(--text-gray, #64748b) 35%, transparent); border-radius: 16px; color: var(--text-gray); }
+.asva-empty-ic { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; margin-bottom: 4px;
+  background: color-mix(in srgb, var(--primary-color) 13%, transparent); color: var(--primary-color); }
+.asva-empty b { color: var(--text-dark); font-size: 1.05rem; }
+.asva-empty p { margin: 0; max-width: 460px; line-height: 1.8; font-size: .9rem; }
+.asva-empty .btn-primary { margin-top: 8px; text-decoration: none; }
+/* Pages' own short "nothing here" lines get the same frame. */
+.wf-empty:not(.wf-empty-sm) { border: 1px dashed color-mix(in srgb, var(--text-gray, #64748b) 35%, transparent); border-radius: 16px; background: var(--card-bg); padding: 36px 16px; line-height: 1.8; }
+
+/* ───────── Light theme: coloured text readable on light surfaces ─────────
+ * Green and red used as TEXT (outline buttons, chips, «گذشته», «مدیر کل») were too light on
+ * the frosted surfaces. As text they get a deeper shade; filled buttons are not affected. */
+:root:not([data-theme="dark"]) { --success-text: #047857; --error-text: #b91c1c; --warning-text: #b45309; }
+[data-theme="dark"] { --success-text: #34d399; --error-text: #f87171; --warning-text: #fbbf24; }
+:root:not([data-theme="dark"]) :is(.qf-chip.late, .role-badge.admin, .col-meta-overdue, .wf-chip.red, .chip-red) { color: var(--error-text) !important; }
+:root:not([data-theme="dark"]) :is(.wf-chip.green, .chip-green) { color: var(--success-text) !important; }
+:root:not([data-theme="dark"]) :is(.wf-chip.amber, .chip-amber) { color: var(--warning-text) !important; }
+:root:not([data-theme="dark"]) :is([style^="color: var(--success-color)"], [style*="; color: var(--success-color)"], [style*=" color: #16a34a"], [style*=";color: #16a34a"], [style*="; color: #10b981"], [style*="; color:#16a34a"]) { color: var(--success-text) !important; }
+:root:not([data-theme="dark"]) :is([style^="color: var(--error-color)"], [style*="; color: var(--error-color)"], [style*="; color: #ef4444"], [style*="; color:#ef4444"]) { color: var(--error-text) !important; }
+/* Secondary text: readable in both themes (pages used #94a3b8 / gray, too pale on light). */
+:root { --text-muted: #64748b; }
+[data-theme="dark"] { --text-muted: #94a3b8; }
+
+/* ───────── Dark theme: fields as a lighter glass, not near-black wells ───────── */
+[data-theme="dark"] :is(.form-control, .wf-input, input[type="text"], input[type="search"], input[type="email"], input[type="number"], input[type="tel"], input[type="url"], input[type="password"], input[type="date"], input[type="time"], input:not([type]), select, textarea):not(.jdp-container *) {
+  background-color: rgba(30, 41, 59, 0.72) !important;
+  background-image: none;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  color: var(--text-dark);
+}
+[data-theme="dark"] :is(.form-control, .wf-input, input, select, textarea):focus {
+  background-color: rgba(30, 41, 59, 0.92) !important;
+  border-color: color-mix(in srgb, var(--primary-color) 60%, transparent) !important;
+}
+[data-theme="dark"] select option { background: #1e293b; color: var(--text-dark); }
+
+/* ───────── Touch screens: checkboxes big enough to hit ───────── */
+@media (pointer: coarse) {
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-width: 22px; }
+  /* The whole label is the target: a taller line around the box. */
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { padding-block: 9px; cursor: pointer; }
+}

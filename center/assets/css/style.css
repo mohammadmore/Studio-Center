@@ -363,13 +363,23 @@ body { font-family: 'Vazirmatn', 'VazirmatnLocal', Tahoma, Arial, sans-serif !im
 }
 
 @media (max-width: 768px) {
+    /* Phones: filters in two columns (six full-width rows pushed the board far down);
+       the search box and buttons take a whole row. */
     .filter-container {
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
     }
     .filter-container > * {
         width: 100%;
-        min-width: unset !important;
+        min-width: 0 !important;
+        box-sizing: border-box;
     }
+    .filter-container > select { padding: 10px 8px !important; font-size: 0.88rem; }
+    .filter-container > :is(input, button, span, div, a) { grid-column: 1 / -1; }
+    .filter-container > button { padding: 10px 14px !important; }
+    .filter-container > span { display: flex !important; gap: 8px; }
+    .filter-container > span > * { flex: 1 1 0; min-width: 0; width: 100%; }
 }
 
 .flex-wrap-container {

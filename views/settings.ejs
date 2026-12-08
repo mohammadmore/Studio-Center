@@ -17,8 +17,11 @@
         .upload-icon { font-size: 3rem; margin-bottom: 10px; display: block; }
 
         /* استایل‌های بخش مدیریت داده‌ها */
-        .setting-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; overflow-x: auto; }
-        .s-tab { background: none; border: none; padding: 8px 15px; cursor: pointer; font-family: inherit; font-weight: bold; color: var(--text-gray); border-radius: 8px 8px 0 0; transition: 0.2s; white-space: nowrap; }
+        /* Desktop: tabs wrap onto a second line (the last one was cut off). Phone: one row
+           that scrolls sideways; tabs never shrink into each other. */
+        .setting-tabs { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+        @media (max-width: 768px) { .setting-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; } }
+        .s-tab { flex: 0 0 auto; background: none; border: none; padding: 8px 15px; cursor: pointer; font-family: inherit; font-weight: bold; color: var(--text-gray); border-radius: 8px 8px 0 0; transition: 0.2s; white-space: nowrap; }
         .s-tab.active { color: var(--primary-color); background: rgba(128, 128, 128, 0.05); border-bottom: 3px solid var(--primary-color); }
         
         .data-list { background: rgba(128, 128, 128, 0.05); border: 1px solid var(--border-color); border-radius: 8px; max-height: 300px; overflow-y: auto; margin-bottom: 20px; }
@@ -367,7 +370,7 @@
                             <button type="button" class="btn-outline" id="cancelBtn" onclick="cancelEdit()" >انصراف</button>
                         </div>
                     </div>
-                    <div id="priceHint" style="font-size: 0.8rem; color: gray; margin-top: 5px;">* در صورتی که آیتم قیمت ندارد، مبلغ را صفر بگذارید یا خالی رها کنید.</div>
+                    <div id="priceHint" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 5px;">* در صورتی که آیتم قیمت ندارد، مبلغ را صفر بگذارید یا خالی رها کنید.</div>
                 </form>
                 </div>
                 
@@ -457,7 +460,7 @@
                                 <% }); %>
                             </div>
                         <% } else { %>
-                            <p style="color: gray;">دسترسی‌ها یافت نشد.</p>
+                            <p style="color: var(--text-muted);">دسترسی‌ها یافت نشد.</p>
                         <% } %>
                     </div>
                 </div>
@@ -778,7 +781,7 @@
             const items = allSettings[currentGroup] || [];
 
             if(items.length === 0) {
-                container.innerHTML = '<div style="padding: 20px; text-align: center; color: gray;">هیچ آیتمی یافت نشد.</div>';
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">هیچ آیتمی یافت نشد.</div>';
                 return;
             }
 
@@ -1176,7 +1179,7 @@
                     currentFonts = result.fonts;
                     activeFont = result.active || 'vazirmatn';
                     if (currentFonts.length === 0) {
-                        container.innerHTML = '<div style="text-align: center; color: gray; padding: 10px;">هیچ فونتی در کتابخانه وجود ندارد.</div>';
+                        container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 10px;">هیچ فونتی در کتابخانه وجود ندارد.</div>';
                         return;
                     }
                     container.innerHTML = '';
@@ -1375,7 +1378,7 @@
             
             
             if(rolesData.length === 0) {
-                container.innerHTML = '<div style="text-align: center; color: gray; padding: 20px;">هیچ نقشی تعریف نشده است.</div>';
+                container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">هیچ نقشی تعریف نشده است.</div>';
                 return;
             }
             rolesData.forEach(r => {
@@ -1383,7 +1386,7 @@
                 const pList = r.permissions.map(p => permNames[p] || p).join('، ');
                 let actionButtons = '';
                 if (r.id === 1) {
-                    actionButtons = `<div class="role-actions"><span style="font-size: 0.8rem; color: #9ca3af; padding: 5px 10px; background: #f3f4f6; border-radius: 6px;">سیستمی (غیرقابل ویرایش)</span></div>`;
+                    actionButtons = `<div class="role-actions"><span style="font-size: 0.8rem; color: var(--text-muted); padding: 5px 10px; background: #f3f4f6; border-radius: 6px;">سیستمی (غیرقابل ویرایش)</span></div>`;
                 } else {
                     actionButtons = `
                         <div class="role-actions">

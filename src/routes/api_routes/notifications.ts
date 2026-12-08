@@ -48,8 +48,11 @@ subRouter.get("/get_notifications", (req: any, res) => {
 subRouter.post("/read_notifications", (req: any, res) => {
   const user = req.user;
   const key = readerKey(user);
+  // With an id only that one notification is marked read ("متوجه شدم"); without, all of them.
+  const only = req.body?.id !== undefined && req.body?.id !== null ? String(req.body.id) : null;
   for (const n of notifications) {
     if (!isVisibleTo(n, user)) continue;
+    if (only !== null && String(n.id) !== only) continue;
     if (!Array.isArray(n.read_by)) {
       if (n.status === "read") continue;
       n.read_by = [];

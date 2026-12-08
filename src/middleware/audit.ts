@@ -2,6 +2,12 @@ import { addAuditLog } from "../utils/logger.js";
 import { isSharedStorage, saveDatabase, withStorageLock } from "../store/db.js";
 
 const ENDPOINT_NAMES: Record<string, string> = {
+  contents: "محتوا",
+  merge_stage: "یکی‌کردن مراحل",
+  quick_fill_rules: "قوانین تکمیل سریع",
+  quick_fill_save: "تکمیل سریع کارت",
+  quick_fill_snooze: "بعداً در تکمیل سریع",
+  stage_due_template: "موعد پیش‌فرض مراحل",
   manage_users: "مدیریت کاربران/همکاران",
   manage_orgs: "مدیریت سازمان‌ها",
   manage_collections: "مدیریت مجموعه‌ها",
@@ -166,6 +172,10 @@ const SKIPPED_API = new Set([
   "/api/upload_complete",
   "/api/upload_cancel",
   "/api/timer",
+  // Background bookkeeping, not something a person did on purpose.
+  "/api/quick_fill_seen",
+  "/api/my_ui_prefs",
+  "/api/check_assignment",
 ]);
 
 /**
@@ -178,8 +188,9 @@ function describe(req: any, path: string, method: string): string | null {
     if (method === "GET" || SKIPPED_API.has(path)) return null;
     const endpoint = path.slice(5).split("/")[0];
     const rawAction = String(req.body?.action || req.method);
-    const action = ACTION_NAMES[rawAction] || rawAction;
-    const endpointName = ENDPOINT_NAMES[endpoint] || endpoint;
+    // Never a raw technical name in the log: unknown ones read as a general change.
+    const action = ACTION_NAMES[rawAction] || (/^[a-z_]+$/i.test(rawAction) ? "تغییر" : rawAction);
+    const endpointName = ENDPOINT_NAMES[endpoint] || "در سیستم";
     const title =
       req.body?.title || req.body?.item_title || req.body?.name || req.body?.org_name || req.body?.full_name;
     const extra = typeof title === "string" && title.length < 50 ? ` ("${title}")` : "";

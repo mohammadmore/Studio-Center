@@ -3,6 +3,7 @@ import path from "path";
 import { config } from "../config.js";
 import { addNotification } from "./logger.js";
 import { notifications } from "../store/state.js";
+import { todayJalali } from "./helpers.js";
 
 /**
  * The app keeps its data in memory and must run as ONE process. Some hosts (cPanel /
@@ -55,11 +56,11 @@ export function startInstanceWatch() {
     if (count > 1 && warnedOn !== today) {
       warnedOn = today;
       console.warn(`WARNING: ${count} copies of the app are running on the same data. Run it as a single process.`);
-      const already = notifications.some((n) => n.type === "system_instances" && String(n.created_at || "").length && n.description?.includes(today));
+      const already = notifications.some((n) => n.type === "system_instances" && String(n.created_at || "").length && n.description?.includes(todayJalali()));
       if (!already) {
         addNotification(
           "چند نسخه از برنامه هم‌زمان اجرا می‌شود",
-          `${count.toLocaleString("fa-IR")} نسخه از برنامه روی یک داده در حال اجراست (${today}). هر نسخه داده‌ها را جدا در حافظه نگه می‌دارد؛ برای همین ممکن است تغییری (مثلاً رمز جدید) در یک نسخه دیده نشود یا تغییرات هم را پاک کنند. در cPanel برنامه را Stop و دوباره Start کنید و تنظیم هاست را طوری بگذارید که فقط یک نسخه اجرا شود (راهنما: DEPLOY.md).`,
+          `${count.toLocaleString("fa-IR")} نسخه از برنامه روی یک داده در حال اجراست (${todayJalali()}). هر نسخه داده‌ها را جدا در حافظه نگه می‌دارد؛ برای همین ممکن است تغییری (مثلاً رمز جدید) در یک نسخه دیده نشود یا تغییرات هم را پاک کنند. در cPanel برنامه را Stop و دوباره Start کنید و تنظیم هاست را طوری بگذارید که فقط یک نسخه اجرا شود (راهنما: DEPLOY.md).`,
           "admin",
           null,
           "",

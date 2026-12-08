@@ -233,7 +233,7 @@
             }
             
             if (colsToShow.length === 0 && contentsToShow.length === 0) {
-                grid.innerHTML = '<p style="color: var(--text-gray); grid-column: 1/-1; text-align: center;">هیچ مورد آرشیو شده‌ای در اینجا وجود ندارد.</p>';
+                grid.innerHTML = window.asvaEmpty({ icon: 'file-archive', title: 'آرشیو خالی است', text: 'محتوایی که منتشر یا بایگانی شود اینجا نگه داشته می‌شود.' });
                 return;
             }
             

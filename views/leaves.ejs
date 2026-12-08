@@ -180,7 +180,7 @@
             const listEl = document.getElementById('leavesList');
             if (!leaves || leaves.length === 0) {
                 if (page === 1) {
-                    listEl.innerHTML = '<div class="searchable-item" style="text-align: center; color: gray; padding: 30px; background: var(--card-bg); border-radius: 12px; border: 1px dashed var(--border-color);">هیچ درخواستی یافت نشد.</div>';
+                    listEl.innerHTML = window.asvaEmpty({ icon: 'calendar-days', title: 'درخواست مرخصی‌ای نیست', text: 'درخواست‌های ثبت‌شده و وضعیت تاییدشان اینجا نمایش داده می‌شود.' });
                 }
                 return;
             }

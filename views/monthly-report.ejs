@@ -85,7 +85,7 @@
                 <div class="muted" style="font-size:.85rem">${escapeHtml(STUDIO)}${r.sent_at ? ' — ارسال: ' + escapeHtml(faDateTime(r.sent_at)) : ''}</div>
             </div>
             <div class="kpis" style="margin-bottom:16px">
-                ${[['محتوای تحویل‌شده', fa(r.delivered.length)], ['تعهد پکیج', u.contract ? fa(u.totals.quota) : '—'], ['بازدید', n(r.totals.views)], ['لایک', n(r.totals.likes)], ['کامنت', n(r.totals.comments)], ['اشتراک‌گذاری', n(r.totals.shares)], ['ذخیره', n(r.totals.saves)], ['دسترسی (Reach)', n(r.totals.reach)]]
+                ${[['محتوای تحویل‌شده', fa(r.delivered.length)], ['تعهد پکیج', u.contract ? fa(u.totals.quota) : '—'], ['بازدید', n(r.totals.views)], ['لایک', n(r.totals.likes)], ['کامنت', n(r.totals.comments)], ['اشتراک‌گذاری', n(r.totals.shares)], ['ذخیره', n(r.totals.saves)], ['دسترسی', n(r.totals.reach)]]
                     .map(([l, v]) => `<div class="wf-card wf-stat" style="margin:0"><b>${v}</b><span>${l}</span></div>`).join('')}
             </div>
             ${u.contract ? `<div class="wf-card"><h3>پکیج «${escapeHtml(u.contract.title || '')}»: تعهد در برابر تحویل</h3><div class="wf-table-wrap"><table class="wf-table"><thead><tr><th>نوع</th><th>تعهد</th><th>تحویل</th><th>پیشرفت</th></tr></thead><tbody>
