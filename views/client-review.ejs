@@ -100,6 +100,33 @@ var notifLoaded = false;
         .container { width: 100%; max-width: 900px; box-sizing: border-box; margin: 0 auto; background: var(--card-bg); padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
         .content-card { border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; margin-bottom: 20px; transition: 0.3s; }
         .content-card:hover { border-color: #94a3b8; }
+        .cr-preview { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        .cr-thumb { position: relative; width: 150px; height: 150px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-color); background: rgba(128,128,128,.08); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--text-gray); font-size: .8rem; text-align: center; }
+        .cr-thumb img, .cr-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .cr-thumb .cr-play { position: absolute; inset: auto auto 8px 8px; background: rgba(15,23,42,.7); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: .75rem; }
+        .cr-thumb:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+        @media (max-width: 600px) { .cr-thumb { width: calc(50% - 5px); height: 140px; } }
+        .cr-select { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text-gray); cursor: pointer; margin-left: 10px; }
+        .cr-select input { width: 20px; height: 20px; accent-color: var(--primary-color); }
+        .cr-bulkbar { position: sticky; top: 8px; z-index: 50; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+        .cr-bulkbar .grow { flex: 1; }
+        .cr-viewbar { display: flex; gap: 8px; margin: 10px 0 16px; }
+        .cr-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+        .cr-cal-head h3 { margin: 0; }
+        .cr-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+        .cr-cal .dow { text-align: center; font-size: .8rem; color: var(--text-muted, #64748b); font-weight: 700; padding: 4px 0; }
+        .cr-cal .day { min-height: 96px; border: 1px solid var(--border-color); border-radius: 10px; padding: 6px; background: var(--card-bg); display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+        .cr-cal .day.empty { background: transparent; border-style: dashed; opacity: .4; }
+        .cr-cal .day.today { border: 2px solid var(--primary-color); }
+        .cr-cal .num { font-size: .8rem; font-weight: 700; color: var(--text-muted, #64748b); }
+        .cr-cal .ev { display: block; width: 100%; text-align: right; font-family: inherit; font-size: .75rem; line-height: 1.4; padding: 3px 6px; border-radius: 6px; border: none; border-inline-start: 3px solid var(--c, #94a3b8); background: color-mix(in srgb, var(--c, #94a3b8) 14%, transparent); color: var(--text-color, var(--text-dark)); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cr-cal-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: .8rem; color: var(--text-muted, #64748b); }
+        .cr-cal-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-inline-end: 5px; vertical-align: middle; }
+        @media (max-width: 700px) { .cr-cal { gap: 3px; } .cr-cal .day { min-height: 64px; padding: 3px; } .cr-cal .ev { font-size: 0; padding: 0; height: 6px; border-radius: 3px; border: none; background: var(--c); } }
+        .cr-thread-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-gray); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-family: inherit; display: inline-flex; gap: 6px; align-items: center; }
+        .cr-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .cr-tag { border: 1px solid var(--border-color); background: transparent; color: var(--text-gray); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-family: inherit; font-size: .85rem; }
+        .cr-tag.on { background: rgba(239,68,68,.12); border-color: var(--error-color); color: var(--error-color); font-weight: 700; }
         .content-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }
         .content-title { font-size: 1.25rem; font-weight: bold; color: var(--text-gray); margin-bottom: 5px; }
         .content-type { display: inline-block; padding: 4px 10px; background: rgba(128, 128, 128, 0.1); color: var(--text-gray); border-radius: 6px; font-size: 0.85rem; }
@@ -296,6 +323,11 @@ var notifLoaded = false;
             <p style="color: var(--text-gray); font-size: 1.05rem;">محتوا‌های تولید شده در این بخش جهت بررسی، تایید و یا اعلام نیاز به اصلاح قرار می‌گیرند.</p>
         </div>
 
+        <div class="cr-viewbar" role="tablist" aria-label="نحوه نمایش">
+            <button type="button" role="tab" id="crViewList" class="wf-btn primary" aria-selected="true" onclick="setView('list')"><i class=ai data-ic=list></i> فهرست</button>
+            <button type="button" role="tab" id="crViewCal" class="wf-btn" aria-selected="false" onclick="setView('cal')"><i class=ai data-ic=calendar-days></i> تقویم انتشار</button>
+        </div>
+        <div id="crCalendar" hidden></div>
         <div id="contentList">
             <div class="skeleton" style="height: 60px; width: 100%; margin-bottom: 10px; border-radius: 8px;"></div><div class="skeleton" style="height: 60px; width: 100%; border-radius: 8px;"></div>
         </div>
@@ -328,6 +360,8 @@ var notifLoaded = false;
         
         const list = document.getElementById('contentList');
         list.innerHTML = '';
+        lastItems = (data.pending || []).filter(c => c.status !== 'archived');
+        if (currentView === 'cal') renderCalendar();
         
         if (data.status === 'success' && data.pending && data.pending.length > 0) {
             let readyHtml = `<h3 style="color: var(--primary-color); border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px;"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> در انتظار تایید شما</h3>`;
@@ -371,7 +405,7 @@ var notifLoaded = false;
                     <div class="content-card" id="card-${item.id}">
                         <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                             <div>
-                                <h3 style="margin: 0; color: var(--text-gray);">${escapeHtml(item.title)}</h3>
+                                <h3 style="margin: 0; color: var(--text-gray);">${group === 'awaiting' ? `<label class="cr-select" title="انتخاب برای تایید گروهی"><input type="checkbox" class="cr-pick" value="${item.id}" onchange="updateBulkBar()" aria-label="انتخاب ${escapeHtml(item.title)}"></label>` : ''}${escapeHtml(item.title)}</h3>
                                 <div class="content-type" style="margin-top: 5px;">${escapeHtml(item.content_type || 'نامشخص')}</div>
                             </div>
                             ${statusBadge}
@@ -418,6 +452,7 @@ var notifLoaded = false;
                         </div>
                         ` : ''}
                         
+                        ${previewHtml(item)}
                         ${item.video_link ? `
                         <div style="margin-bottom: 15px;">
                             <span class="detail-label"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg> لینک محتوا:</span>
@@ -439,6 +474,7 @@ var notifLoaded = false;
                     cardHtml += `
                         <div class="action-buttons" style="flex-wrap: wrap;">
                             <button class="btn-approve" style="background: var(--primary-color);" onclick="openReviewViewer(${item.id}, loadContent)"><i class=ai data-ic=search></i> ${item.has_versions ? 'مشاهده، نظر و تایید نسخه' + (item.versions_count > 1 ? '‌ها' : '') : 'بازبینی دقیق و کپشن'}</button>
+                            <button type="button" class="cr-thread-btn" onclick="openThread(${item.id})"><i class=ai data-ic=message-circle></i> گفت‌وگو${item.thread_count ? ' (' + toPersianDigits(item.thread_count) + ')' : ''}</button>
                             ${item.has_versions ? '<span style="font-size: 0.8rem; color: var(--text-gray); align-self: center;">برای تایید یا درخواست اصلاح، ابتدا نسخه را ببینید.</span>' : `<button class="btn-approve" onclick="reviewContent(${item.id}, 'approve')" ${item.status === 'approved_by_client' ? 'style="opacity: 0.5; cursor: not-allowed;" disabled' : ''}><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> تایید نهایی</button>
                             <button class="btn-reject" onclick="reviewContent(${item.id}, 'reject')" ${item.status === 'needs_revision' ? 'style="opacity: 0.5; cursor: not-allowed;" disabled' : ''}><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M18 6 6 18'/><path d='m6 6 12 12'/></svg> نیاز به اصلاح</button>`}
                         </div>
@@ -452,10 +488,10 @@ var notifLoaded = false;
                         hasReviewed = true;
                     }
                 } else if (group === 'finished') {
-                    finishedHtml += cardHtml + '</div>';
+                    finishedHtml += cardHtml + `<div class="action-buttons"><button type="button" class="cr-thread-btn" onclick="openThread(${item.id})"><i class=ai data-ic=message-circle></i> گفت‌وگو${item.thread_count ? ' (' + toPersianDigits(item.thread_count) + ')' : ''}</button></div></div>`;
                     hasFinished = true;
                 } else {
-                    prepHtml += cardHtml + '</div>';
+                    prepHtml += cardHtml + `<div class="action-buttons"><button type="button" class="cr-thread-btn" onclick="openThread(${item.id})"><i class=ai data-ic=message-circle></i> گفت‌وگو${item.thread_count ? ' (' + toPersianDigits(item.thread_count) + ')' : ''}</button></div></div>`;
                     hasPrep = true;
                 }
             });
@@ -464,6 +500,8 @@ var notifLoaded = false;
                 list.innerHTML = '<div style="padding: 40px; text-align: center; color: var(--text-gray); background: rgba(128, 128, 128, 0.05); border-radius: 8px; border: 1px dashed var(--border-color);">محتوایی برای بررسی وجود ندارد.</div>';
             } else {
                 const noneAwaiting = '<div style="padding: 20px; text-align: center; color: var(--text-gray); background: rgba(16, 185, 129, 0.06); border-radius: 8px; margin-bottom: 20px;">در حال حاضر محتوایی منتظر تایید شما نیست.</div>';
+                const bulkBar = awaitingCount > 1 ? `<div class="cr-bulkbar" id="crBulkBar"><label class="cr-select"><input type="checkbox" id="crPickAll" onchange="pickAll(this.checked)"> انتخاب همه (${toPersianDigits(awaitingCount)})</label><span class="grow"></span><button type="button" class="btn-approve" id="crBulkApprove" onclick="bulkApprove()" disabled><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> تایید موارد انتخاب‌شده</button></div>` : '';
+                if (hasReady) readyHtml = readyHtml.replace('</h3>', '</h3>' + bulkBar);
                 list.innerHTML = (hasReady ? readyHtml : noneAwaiting) + (hasPrep ? prepHtml : '') + (hasReviewed ? reviewedHtml : '') + (hasFinished ? finishedHtml : '');
             }
             
@@ -475,6 +513,113 @@ var notifLoaded = false;
         document.getElementById('contentList').innerHTML = '<div style="color: var(--error-color); text-align: center; padding: 30px;">دریافت اطلاعات ممکن نشد. لطفاً صفحه را دوباره باز کنید.</div>';
     }
 }
+
+        let lastItems = [];
+        let currentView = 'list';
+        let calMonth = null;
+        const CAL_COLORS = { awaiting: '#f59e0b', revision: '#ef4444', approved: '#10b981', finished: '#6366f1', prep: '#94a3b8' };
+        function calGroup(c) {
+            if (['client_review', 'pending_client_review'].includes(c.status)) return 'awaiting';
+            if (c.status === 'needs_revision') return 'revision';
+            if (c.status === 'approved_by_client') return 'approved';
+            if (['ready_to_publish', 'scheduled', 'published', 'done'].includes(c.status)) return 'finished';
+            return 'prep';
+        }
+        function setView(v) {
+            currentView = v;
+            document.getElementById('crViewList').classList.toggle('primary', v === 'list');
+            document.getElementById('crViewCal').classList.toggle('primary', v === 'cal');
+            document.getElementById('crViewList').setAttribute('aria-selected', v === 'list');
+            document.getElementById('crViewCal').setAttribute('aria-selected', v === 'cal');
+            document.getElementById('contentList').hidden = v !== 'list';
+            document.getElementById('crCalendar').hidden = v !== 'cal';
+            try { localStorage.setItem('crView', v); } catch (e) {}
+            if (v === 'cal') renderCalendar();
+        }
+        function moveMonth(d) {
+            let { jy, jm } = calMonth;
+            jm += d;
+            if (jm > 12) { jm = 1; jy++; } else if (jm < 1) { jm = 12; jy--; }
+            calMonth = { jy, jm };
+            renderCalendar();
+        }
+        function renderCalendar() {
+            const box = document.getElementById('crCalendar');
+            if (!window.jalaali) { box.innerHTML = ''; return; }
+            const now = new Date();
+            const t = jalaali.toJalaali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+            if (!calMonth) calMonth = { jy: t.jy, jm: t.jm };
+            const { jy, jm } = calMonth;
+            const g = jalaali.toGregorian(jy, jm, 1);
+            const lead = (new Date(g.gy, g.gm - 1, g.gd).getDay() + 1) % 7; // the week starts on Saturday
+            const days = jalaali.jalaaliMonthLength(jy, jm);
+            const pad = n => String(n).padStart(2, '0');
+            const byDay = {};
+            lastItems.forEach(c => {
+                const d = String(window.toEnglishDigits ? window.toEnglishDigits(c.publish_date || '') : c.publish_date || '');
+                const m = d.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+                if (!m || +m[1] !== jy || +m[2] !== jm) return;
+                (byDay[+m[3]] = byDay[+m[3]] || []).push(c);
+            });
+            const monthName = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'][jm - 1];
+            let html = `<div class="cr-cal-head"><button type="button" class="wf-btn" onclick="moveMonth(-1)" aria-label="ماه قبل">→ ماه قبل</button><h3>${escapeHtml(monthName)} ${toPersianDigits(jy)}</h3><button type="button" class="wf-btn" onclick="moveMonth(1)" aria-label="ماه بعد">ماه بعد ←</button></div>`;
+            html += '<div class="cr-cal">' + ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'].map(d => `<div class="dow">${d}</div>`).join('');
+            for (let i = 0; i < lead; i++) html += '<div class="day empty" aria-hidden="true"></div>';
+            for (let d = 1; d <= days; d++) {
+                const isToday = jy === t.jy && jm === t.jm && d === t.jd;
+                const evs = (byDay[d] || []).map(c => `<button type="button" class="ev" style="--c:${CAL_COLORS[calGroup(c)]}" title="${escapeHtml(c.title)}" onclick="jumpTo(${c.id})">${escapeHtml(c.title)}</button>`).join('');
+                html += `<div class="day${isToday ? ' today' : ''}"><span class="num">${toPersianDigits(d)}</span>${evs}</div>`;
+            }
+            html += '</div><div class="cr-cal-legend"><span style="--c:#f59e0b">منتظر تایید شما</span><span style="--c:#ef4444">در حال اصلاح</span><span style="--c:#10b981">تایید شده</span><span style="--c:#6366f1">آماده انتشار / منتشر شده</span><span style="--c:#94a3b8">در حال تولید</span></div>';
+            box.innerHTML = html;
+        }
+        function jumpTo(id) {
+            setView('list');
+            const el = document.getElementById('card-' + id);
+            if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.style.boxShadow = '0 0 0 4px var(--primary-color)'; setTimeout(() => { el.style.boxShadow = ''; }, 2500); }
+        }
+
+        function openThread(id) { window.wfThread(id, { side: 'client', onClose: loadContent }); }
+
+        function previewHtml(item) {
+            const files = Array.isArray(item.preview_files) ? item.preview_files : [];
+            const open = item.has_versions ? `openReviewViewer(${item.id}, loadContent)` : '';
+            const thumbs = files.map(f => {
+                const kind = window.fileKind ? window.fileKind(f) : 'other';
+                const url = escapeHtml(safeUrl(f.url));
+                const click = open || `window.open('${url}', '_blank', 'noopener')`;
+                if (kind === 'image') return `<button type="button" class="cr-thumb" onclick="${click}" aria-label="نمایش ${escapeHtml(f.name || 'تصویر')}"><img src="${url}" alt="" loading="lazy"></button>`;
+                if (kind === 'video') return `<button type="button" class="cr-thumb" onclick="${click}" aria-label="پخش ${escapeHtml(f.name || 'ویدیو')}"><video src="${url}#t=0.5" muted playsinline preload="metadata"></video><span class="cr-play">▶ ویدیو</span></button>`;
+                return `<button type="button" class="cr-thumb" onclick="${click}">${escapeHtml(f.name || 'فایل')}</button>`;
+            });
+            if (!thumbs.length && item.cover_link && !item.has_versions) return '';
+            return thumbs.length ? `<div class="cr-preview">${thumbs.join('')}</div>` : '';
+        }
+
+        function pickedIds() { return [...document.querySelectorAll('.cr-pick:checked')].map(x => Number(x.value)); }
+        function updateBulkBar() {
+            const n = pickedIds().length;
+            const btn = document.getElementById('crBulkApprove');
+            if (btn) { btn.disabled = !n; btn.style.opacity = n ? '1' : '.5'; btn.lastChild.textContent = n ? ` تایید ${toPersianDigits(n)} مورد انتخاب‌شده` : ' تایید موارد انتخاب‌شده'; }
+            const all = document.getElementById('crPickAll');
+            if (all) all.checked = n && n === document.querySelectorAll('.cr-pick').length;
+        }
+        function pickAll(on) { document.querySelectorAll('.cr-pick').forEach(x => { x.checked = on; }); updateBulkBar(); }
+        async function bulkApprove() {
+            const ids = pickedIds();
+            if (!ids.length) return;
+            const ok = await window.customConfirm(`${toPersianDigits(ids.length)} محتوا تایید نهایی شود؟`);
+            if (!ok) return;
+            const r = await window.api('/api/client_review_bulk', { ids });
+            if (r) { showToast(r.message || 'تایید شد', 'success'); loadContent(); }
+        }
+
+        let revisionTags = ['متن', 'رنگ', 'کپشن', 'زمان انتشار', 'تصویر', 'صدا', 'زیرنویس', 'لوگو'];
+        function renderTags() {
+            const box = document.getElementById('reviewTags');
+            box.innerHTML = revisionTags.map(t => `<button type="button" class="cr-tag" aria-pressed="false" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('');
+            box.querySelectorAll('.cr-tag').forEach(b => b.onclick = () => { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); document.getElementById('reviewError').textContent = ''; });
+        }
 
         let currentReviewId = null;
         let currentReviewAction = null;
@@ -491,19 +636,25 @@ var notifLoaded = false;
             const commentInput = document.getElementById('reviewComment');
             
             commentInput.value = '';
+            document.getElementById('reviewError').textContent = '';
             
             if (action === 'approve') {
                 title.innerText = 'تایید نهایی محتوا';
                 title.style.color = 'var(--success-color)';
                 desc.innerText = 'آیا از تایید این محتوا اطمینان دارید؟ محتوا پس از تایید جهت انتشار در زمان مقرر ارسال خواهد شد.';
                 commentSec.style.display = 'block'; // Allow optional comment on approve too
+                document.getElementById('reviewTags').style.display = 'none';
+                document.getElementById('reviewCommentLabel').textContent = 'توضیحات (اختیاری):';
                 confirmBtn.innerText = 'بله، تایید می‌کنم';
                 confirmBtn.style.background = 'var(--success-color)';
             } else {
                 title.innerText = 'نیاز به اصلاح';
                 title.style.color = 'var(--error-color)';
-                desc.innerText = 'لطفاً در صورت امکان دلایل خود برای نیاز به اصلاح را بنویسید تا تیم تولید محتوا سریع‌تر مشکل را برطرف کنند.';
+                desc.innerText = 'چه چیزی باید تغییر کند؟ یک یا چند مورد را انتخاب کنید و توضیح دهید تا تیم تولید سریع‌تر اصلاح کند.';
                 commentSec.style.display = 'block';
+                renderTags();
+                document.getElementById('reviewTags').style.display = 'flex';
+                document.getElementById('reviewCommentLabel').textContent = 'توضیح اصلاح:';
                 confirmBtn.innerText = 'ثبت و ارسال به تیم تولید';
                 confirmBtn.style.background = 'var(--error-color)';
             }
@@ -520,6 +671,12 @@ var notifLoaded = false;
                 const id = currentReviewId;
                 const action = currentReviewAction;
                 const comment = document.getElementById('reviewComment').value.trim();
+                const tags = [...document.querySelectorAll('#reviewTags .cr-tag.on')].map(b => b.dataset.tag);
+                if (action === 'reject' && !comment && !tags.length) {
+                    document.getElementById('reviewError').textContent = 'لطفاً حداقل یک مورد را انتخاب کنید یا توضیح بنویسید.';
+                    document.getElementById('reviewComment').focus();
+                    return;
+                }
                 
                 closeReviewModal();
                 
@@ -527,12 +684,13 @@ var notifLoaded = false;
                     const res = await fetch('/api/client_review', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ content_id: id, action: action, comment: comment })
+                        body: JSON.stringify({ content_id: id, action: action, comment: comment, tags: tags })
                     });
                     const result = await res.json();
                     
                     if (result.status === 'success') {
                         if (result.over_limit) showToast('توجه: تعداد دورهای اصلاح از سقف قرارداد بیشتر شد؛ ممکن است هزینه جداگانه داشته باشد.', 'info');
+                        if (window.wfUndoBar) window.wfUndoBar(id, action, loadContent);
                         loadContent();
                     } else {
                         showToast(result.message || 'خطا در ثبت درخواست');
@@ -543,6 +701,7 @@ var notifLoaded = false;
                 }
             });
 
+            try { if (localStorage.getItem('crView') === 'cal') setView('cal'); } catch (e) {}
             await loadContent();
             const params = new URLSearchParams(window.location.search);
             const openId = params.get('open');
@@ -604,8 +763,10 @@ var notifLoaded = false;
             <p id="modalDesc" style="color: var(--text-gray); margin-bottom: 20px; font-size: 0.95rem;">توضیحات</p>
             
             <div id="commentSection" style="display: none; margin-bottom: 20px;">
-                <label style="display: block; font-weight: bold; margin-bottom: 8px; color: var(--text-gray);">توضیحات / دلایل (اختیاری):</label>
-                <textarea id="reviewComment" rows="4" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: Tahoma; resize: vertical;" placeholder="دلایل خود را اینجا بنویسید..."></textarea>
+                <div id="reviewTags" class="cr-tags" role="group" aria-label="موضوع اصلاح"></div>
+                <label for="reviewComment" id="reviewCommentLabel" style="display: block; font-weight: bold; margin-bottom: 8px; color: var(--text-gray);">توضیحات:</label>
+                <textarea id="reviewComment" rows="4" class="form-control" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; resize: vertical;" placeholder="مثلاً: رنگ پس‌زمینه روشن‌تر شود و لوگو بزرگ‌تر…"></textarea>
+                <div id="reviewError" role="alert" style="color: var(--error-color); font-size: .85rem; min-height: 1.2em; margin-top: 6px;"></div>
             </div>
             
             <div style="display: flex; gap: 10px; justify-content: flex-end;">

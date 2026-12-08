@@ -175,6 +175,23 @@ export function canSendToClient(card: any, user: any) {
 
 export const SEND_TO_CLIENT_BLOCKED = "این محتوا هنوز تایید داخلی نشده است. ابتدا نسخه را برای تایید داخلی ارسال کنید.";
 
+/** Whoever has to make the change: owners of the card's last owned stage, plus its manager. */
+export function revisionOwnerIds(card: any): number[] {
+  const plan = card?.stage_plan && typeof card.stage_plan === "object" ? card.stage_plan : {};
+  const stages: string[] = Array.isArray(card?.stages) ? card.stages : [];
+  const ids = new Set<number>();
+  for (let i = stages.length - 1; i >= 0; i--) {
+    const owner = Number(plan[stages[i]]?.owner_id);
+    if (owner && owner !== 1) {
+      ids.add(owner);
+      break;
+    }
+  }
+  const pm = managerId(card);
+  if (pm) ids.add(pm);
+  return [...ids];
+}
+
 export function revisionRounds(card: any) {
   return (card.review_versions || []).filter((v: any) => v.client?.status === "rejected").length;
 }
@@ -231,4 +248,49 @@ export function shootsOn(colleagueId: any, date: string) {
   return shoots.filter(
     (s) => s.status !== "cancelled" && normalizeJalaliDate(s.date) === d && (s.crew || []).some((m: any) => m.colleague_id == colleagueId),
   );
+}
+
+const CLIENT_REMIND_EVERY_DAYS = 2;
+
+/**
+ * Daily: a card waiting for the brand's decision for two days or more reminds the brand
+ * (through its notification channels: SMS, e-mail, Telegram, Bale), then every two days.
+ * When its publish date is two days away or less, the project manager and the admins hear too.
+ */
+export function remindPendingClientReviews(today = todayJalali(), now = Date.now()) {
+  let changed = false;
+  for (const card of contents) {
+    if (!["client_review", "pending_client_review"].includes(card.status) || !card.org_id || card.is_archived) continue;
+    if (!card.client_review_since) {
+      card.client_review_since = new Date(now).toISOString();
+      changed = true;
+      continue;
+    }
+    const waitedDays = Math.floor((now - Date.parse(card.client_review_since)) / 86400000);
+    const lastReminder = card.client_reminded_on ? jalaliDiffDays(card.client_reminded_on, today) : Infinity;
+    if (waitedDays >= CLIENT_REMIND_EVERY_DAYS && lastReminder >= CLIENT_REMIND_EVERY_DAYS) {
+      addNotification(
+        "یادآوری: محتوا منتظر تایید شماست",
+        `محتوای "${card.title}" ${waitedDays.toLocaleString("fa-IR")} روز است منتظر بررسی و تایید شماست.`,
+        "client",
+        card.org_id,
+        "/client-review?open=" + card.id,
+        "client_review",
+        card.id,
+      );
+      card.client_reminded_on = today;
+      changed = true;
+    }
+    const publish = normalizeJalaliDate(card.publish_date);
+    const left = publish ? jalaliDiffDays(today, publish) : NaN;
+    if (Number.isFinite(left) && left <= 2 && card.publish_risk_notified_on !== today) {
+      const text = `محتوای "${card.title}" ${left < 0 ? "از تاریخ انتشار گذشته" : left === 0 ? "امروز منتشر می‌شود" : `${left.toLocaleString("fa-IR")} روز دیگر منتشر می‌شود`} و هنوز تایید کارفرما را ندارد.`;
+      addNotification("تایید کارفرما نزدیک انتشار", text, "admin", null, "/depot?open=" + card.id, "client_review_late", card.id);
+      const pm = managerId(card);
+      if (pm) addNotification("تایید کارفرما نزدیک انتشار", text, "colleague", pm, "/depot?open=" + card.id, "client_review_late", card.id);
+      card.publish_risk_notified_on = today;
+      changed = true;
+    }
+  }
+  return changed;
 }

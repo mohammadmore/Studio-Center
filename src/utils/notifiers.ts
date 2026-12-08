@@ -29,6 +29,8 @@ export const DEFAULT_EVENTS = [
   "mention",
   "shoot_assigned",
   "monthly_report",
+  "client_message",
+  "client_review_late",
 ];
 
 export const EVENT_LABELS: Record<string, string> = {
@@ -47,6 +49,8 @@ export const EVENT_LABELS: Record<string, string> = {
   mention: "اشاره در نظرات",
   shoot_assigned: "برنامه تصویربرداری",
   monthly_report: "گزارش ماهانه کارفرما",
+  client_message: "پیام درباره محتوا (کارفرما و استودیو)",
+  client_review_late: "تایید کارفرما نزدیک تاریخ انتشار",
 };
 
 export const SECRET_FIELDS = ["api_key", "pass", "bot_token"];
@@ -65,7 +69,19 @@ export function getIntegrationConfig(): any {
       bale: { enabled: false, bot_token: "" },
     });
   }
-  return integrations[0];
+  const cfg = integrations[0];
+  // Event types added in later versions start switched on for existing set-ups (once).
+  const known: string[] = Array.isArray(cfg.events_known) ? cfg.events_known : [];
+  if (Array.isArray(cfg.events)) {
+    for (const ev of ["client_message", "client_review_late"]) {
+      if (!known.includes(ev)) {
+        if (!cfg.events.includes(ev)) cfg.events.push(ev);
+        known.push(ev);
+      }
+    }
+    cfg.events_known = known;
+  }
+  return cfg;
 }
 
 

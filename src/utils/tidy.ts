@@ -89,6 +89,14 @@ export function tidyCard(card: any) {
   for (const f of ["assigned_colleagues", "stages", "completed_stages", "publish_platforms", "published_platforms"]) {
     if (Array.isArray(card[f])) card[f] = cleanList(card[f]);
   }
+  // When the card started waiting for the brand (for reminders); cleared once it moves on.
+  if (card.status === "client_review" || card.status === "pending_client_review") {
+    if (!card.client_review_since) card.client_review_since = new Date().toISOString();
+  } else if (card.client_review_since) {
+    delete card.client_review_since;
+    delete card.client_reminded_on;
+    delete card.publish_risk_notified_on;
+  }
   for (const f of ["components_count", "stage_plan", "platform_metrics"]) {
     if (card[f] && typeof card[f] === "object" && !Array.isArray(card[f])) card[f] = cleanKeys(card[f]);
   }

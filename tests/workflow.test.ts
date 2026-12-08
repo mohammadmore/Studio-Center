@@ -1281,3 +1281,76 @@ describe("numbers typed in forms", () => {
     assert.equal(inv.paid_amount, 5000);
   });
 });
+
+describe("smoother client review", () => {
+  const addCard = (extra: any) => {
+    const id = 9900 + state.contents.length;
+    state.contents.push({ id, title: "کارت " + id, org_id: 1, status: "in_progress", stages: ["طراحی"], stage_plan: { "طراحی": { owner_id: 2 } }, assigned_colleagues: ["علی"], ...extra });
+    return id;
+  };
+
+  it("sends a complete card to the brand and lists what an incomplete one lacks", async () => {
+    const admin = await login("admin");
+    const ready = addCard({ caption: "کپشن", publish_date: "1405/12/01", cover_link: "https://example.com/a.jpg" });
+    const bare = addCard({});
+    const r = await admin.post("/api/send_to_client").send({ ids: [ready, bare] });
+    assert.deepEqual(r.body.sent, [ready]);
+    assert.equal(card(ready).status, "client_review");
+    const gaps = r.body.blocked.find((b: any) => b.id === bare).gaps;
+    assert.ok(gaps.includes("کپشن") && gaps.includes("تاریخ انتشار") && gaps.includes("فایل یا لینک محتوا"));
+    assert.equal(card(bare).status, "in_progress");
+    const forced = await admin.post("/api/send_to_client").send({ ids: [bare], force: true });
+    assert.deepEqual(forced.body.sent, [bare]);
+  });
+
+  it("needs a reason for a change request, routes it to the stage owner and can be taken back", async () => {
+    const brand = await login("brand1");
+    const id = addCard({ status: "client_review" });
+    const none = await brand.post("/api/client_review").send({ content_id: id, action: "reject", comment: "" });
+    assert.equal(none.status, 400);
+    const r = await brand.post("/api/client_review").send({ content_id: id, action: "reject", comment: "لوگو بزرگ‌تر", tags: ["رنگ"] });
+    assert.equal(r.body.status, "success");
+    assert.equal(card(id).status, "needs_revision");
+    assert.match(card(id).client_comment, /رنگ.*لوگو بزرگ‌تر/);
+    const toOwner = state.notifications.filter((n: any) => n.target_id === id && n.role_target === "colleague");
+    assert.ok(toOwner.some((n: any) => n.user_id == 2), JSON.stringify(toOwner.slice(-3)));
+    const undo = await brand.post("/api/client_review_undo").send({ content_id: id });
+    assert.equal(undo.body.status, "success");
+    assert.equal(card(id).status, "client_review");
+    // The other brand can neither approve nor read it.
+    const other = await login("brand2");
+    assert.equal((await other.post("/api/client_review_bulk").send({ ids: [id] })).body.approved, 0);
+    assert.equal((await other.get("/api/content_thread?id=" + id)).status, 403);
+  });
+
+  it("approves in bulk, keeps a conversation and counts what waits on the brand", async () => {
+    const brand = await login("brand1");
+    const a = addCard({ status: "client_review" });
+    const b = addCard({ status: "client_review" });
+    const todo = await brand.get("/api/client_todo");
+    assert.ok(todo.body.data.review >= 2);
+    const bulk = await brand.post("/api/client_review_bulk").send({ ids: [a, b] });
+    assert.equal(bulk.body.approved, 2);
+    assert.equal(card(a).status, "approved_by_client");
+    await brand.post("/api/content_thread").send({ id: a, text: "سؤال درباره کپشن" });
+    const ali = await login("ali");
+    const today = await ali.get("/api/my_today");
+    assert.ok(today.body.data.messages.some((m: any) => m.id === a));
+    const thread = await ali.get("/api/content_thread?id=" + a);
+    assert.equal(thread.body.data[0].author_type, "client");
+    assert.equal(card(a).thread[0].read_by_staff, true);
+  });
+
+  it("reminds the brand after two days and warns the studio near the publish date", async () => {
+    const { remindPendingClientReviews } = await import("../src/utils/workflowUtils.js");
+    const id = addCard({ status: "client_review", publish_date: "1405/03/11", client_review_since: new Date(Date.now() - 3 * 86400000).toISOString() });
+    assert.equal(remindPendingClientReviews("1405/03/10"), true);
+    const mine = state.notifications.filter((n: any) => n.target_id === id);
+    assert.ok(mine.some((n: any) => n.role_target === "client" && n.type === "client_review"));
+    assert.ok(mine.some((n: any) => n.role_target === "admin" && n.type === "client_review_late"));
+    const count = state.notifications.length;
+    remindPendingClientReviews("1405/03/10");
+    assert.equal(state.notifications.filter((n: any) => n.target_id === id).length, mine.length, "once a day only");
+    assert.ok(state.notifications.length >= count);
+  });
+});

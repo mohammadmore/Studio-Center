@@ -4,13 +4,16 @@ import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
 import { addNotification, logContentActivity } from "../../utils/logger.js";
-import { nextId, normalizeJalaliDate, parseAmount, safeUrl, toInt } from "../../utils/helpers.js";
+import { jalaliDiffDays, nextId, normalizeJalaliDate, parseAmount, safeUrl, toInt, todayJalali } from "../../utils/helpers.js";
 import { addStageOwnersToTeam, cardColleagueIds } from "../../utils/contentUtils.js";
 import { emitToStaff } from "../../utils/socket.js";
 import {
   assignmentWarnings,
+  canSendToClient,
   colleagueName,
   internalApprovalRequired,
+  isFinished,
+  revisionOwnerIds,
   latestVersion,
   managerId,
   revisionRounds,
@@ -452,6 +455,133 @@ subRouter.post("/review_versions", (req: any, res) => {
   }
 
   fail(res, 400, "عملیات نامعتبر");
+});
+
+/**
+ * A colleague's day in one list: their overdue stages, stages due today or tomorrow, cards
+ * the brand sent back to them and cards with unread brand messages.
+ */
+function myToday(me: number) {
+  const today = todayJalali();
+  const orgName = (id: any) => organizations.find((o) => o.id == id)?.org_name || "";
+  const overdue: any[] = [];
+  const soon: any[] = [];
+  const returned: any[] = [];
+  const messages: any[] = [];
+  for (const card of contents) {
+    if (card.is_archived || card.status === "archived") continue;
+    const plan = card.stage_plan && typeof card.stage_plan === "object" ? card.stage_plan : {};
+    const mine = cardColleagueIds(card).includes(me) || Object.values(plan).some((p: any) => p?.owner_id == me);
+    // Brand messages count on any card, finished ones included.
+    if (mine) {
+      const unread = (Array.isArray(card.thread) ? card.thread : []).filter((m: any) => m.author_type === "client" && !m.read_by_staff).length;
+      if (unread) messages.push({ id: card.id, title: card.title, org: orgName(card.org_id), unread });
+    }
+    if (isFinished(card)) continue;
+    const done: string[] = Array.isArray(card.completed_stages) ? card.completed_stages : [];
+    for (const stage of Array.isArray(card.stages) ? card.stages : []) {
+      const p = plan[stage];
+      if (!p || p.owner_id != me || done.includes(stage) || !p.due_date) continue;
+      const days = jalaliDiffDays(today, p.due_date);
+      if (!Number.isFinite(days)) continue;
+      const row = { id: card.id, title: card.title, org: orgName(card.org_id), stage, due: p.due_date, days };
+      if (days < 0) overdue.push(row);
+      else if (days <= 1) soon.push(row);
+    }
+    if (card.status === "needs_revision") {
+      const owners = revisionOwnerIds(card);
+      if (owners.includes(me) || (!owners.length && mine)) {
+        returned.push({ id: card.id, title: card.title, org: orgName(card.org_id), comment: card.client_comment || "" });
+      }
+    }
+  }
+  overdue.sort((a, b) => a.days - b.days);
+  soon.sort((a, b) => a.days - b.days);
+  return { overdue, soon, returned, messages };
+}
+
+subRouter.get("/my_today", (req: any, res) => {
+  if (isClient(req)) return fail(res, 403, "عدم دسترسی");
+  res.json({ status: "success", data: myToday(Number(req.user.id)) });
+});
+
+/** Counters next to the studio's menu items. */
+subRouter.get("/staff_counts", (req: any, res) => {
+  if (isClient(req)) return fail(res, 403, "عدم دسترسی");
+  const t = myToday(Number(req.user.id));
+  res.json({
+    status: "success",
+    data: {
+      my: t.overdue.length + t.soon.length + t.returned.length + t.messages.length,
+      requests: hasPermission(req.user, "requests") ? requests.filter((r) => r.status === "new").length : 0,
+    },
+  });
+});
+
+/** What is missing before a card can go to the brand (empty when it is ready). */
+export function sendToClientGaps(card: any) {
+  const gaps: string[] = [];
+  if (!card.org_id) gaps.push("کارفرما");
+  const v = latestVersion(card);
+  const hasMedia = (v && (v.files || []).length) || card.video_link || card.cover_link;
+  if (!hasMedia) gaps.push("فایل یا لینک محتوا");
+  const caps = card.platform_captions && typeof card.platform_captions === "object" ? Object.values(card.platform_captions).filter(Boolean) : [];
+  if (!String(card.caption || "").trim() && !caps.length) gaps.push("کپشن");
+  if (!normalizeJalaliDate(card.publish_date)) gaps.push("تاریخ انتشار");
+  return gaps;
+}
+
+/**
+ * One click from the board: checks each card is complete, then sends it (its latest
+ * version, if it has one) to the brand. Cards with gaps are reported, not sent, unless forced.
+ */
+subRouter.post("/send_to_client", checkPermission(["depot", "my-projects", "calendar"]), (req: any, res) => {
+  const ids = Array.isArray(req.body.ids) ? req.body.ids.slice(0, 200) : [req.body.id];
+  const force = req.body.force === true;
+  const sent: any[] = [];
+  const blocked: { id: any; title: string; gaps: string[] }[] = [];
+  for (const id of ids) {
+    const card = contents.find((c) => c.id == id);
+    if (!card) continue;
+    if (["client_review", "pending_client_review"].includes(card.status)) continue;
+    if (!canSendToClient(card, req.user)) {
+      blocked.push({ id: card.id, title: card.title, gaps: ["تایید داخلی"] });
+      continue;
+    }
+    const gaps = sendToClientGaps(card);
+    if (gaps.includes("کارفرما") || (gaps.length && !force)) {
+      blocked.push({ id: card.id, title: card.title, gaps });
+      continue;
+    }
+    const v = latestVersion(card);
+    if (v && !v.sent_to_client_at && !v.superseded) {
+      sendVersionToClient(card, v, req);
+    } else {
+      card.status = "client_review";
+      addNotification(
+        "محتوای جدید برای بررسی",
+        `محتوای "${card.title}" تولید شده و آماده بررسی و تایید شماست.`,
+        "client",
+        card.org_id,
+        "/client-review",
+        "client_review",
+        card.id,
+      );
+      logContentActivity(card, req, "محتوا را برای بررسی کارفرما ارسال کرد");
+    }
+    card.client_comment = "";
+    sent.push(card);
+  }
+  if (sent.length) {
+    saveDatabase();
+    for (const card of sent) emitToStaff("content_updated", { contentId: card.id, card });
+  }
+  res.json({
+    status: "success",
+    sent: sent.map((c) => c.id),
+    blocked,
+    message: sent.length ? `${sent.length.toLocaleString("fa-IR")} محتوا برای کارفرما ارسال شد` : "محتوایی ارسال نشد",
+  });
 });
 
 /** What a client may see of a version: no internal notes, only versions sent to them. */

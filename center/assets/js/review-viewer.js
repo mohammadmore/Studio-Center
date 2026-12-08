@@ -4,6 +4,7 @@
 (function () {
   "use strict";
   var e = function (v) { return window.escapeHtml(v); };
+  var TAGS = ["متن", "رنگ", "کپشن", "زمان انتشار", "تصویر", "صدا", "زیرنویس", "لوگو"];
   var fmt = function (sec) {
     var s = Math.floor(Number(sec) || 0);
     return window.fa(Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"));
@@ -94,7 +95,7 @@
       html += '<div class="wf-card" style="margin-top:14px">' +
         '<div class="muted" style="font-size:.85rem">دور اصلاح تا کنون: ' + window.fa(d.revision_rounds) + limitNote + "</div>" +
         (awaiting
-          ? '<label class="wf-label" style="margin-top:8px">توضیح نهایی (اختیاری)<textarea class="form-control" id="rvDecisionNote" rows="2"></textarea></label><div class="wf-actions"><button type="button" class="wf-btn danger solid" data-decide="reject"><i class=ai data-ic=undo-2></i> نیاز به اصلاح</button><button type="button" class="wf-btn success" data-decide="approve"><i class=ai data-ic=check></i> تایید نهایی این نسخه</button></div>'
+          ? '<div class="wf-label" style="margin-top:8px">اگر اصلاح لازم است، موضوع آن:</div><div class="cr-tags" id="rvTags" role="group" aria-label="موضوع اصلاح">' + TAGS.map(function (t) { return '<button type="button" class="cr-tag" aria-pressed="false" data-tag="' + e(t) + '">' + e(t) + "</button>"; }).join("") + '</div><label class="wf-label">توضیح نهایی<textarea class="form-control" id="rvDecisionNote" rows="2" placeholder="برای تایید اختیاری؛ برای اصلاح، بنویسید چه چیزی باید تغییر کند"></textarea></label><div class="wf-actions"><button type="button" class="wf-btn danger solid" data-decide="reject"><i class=ai data-ic=undo-2></i> نیاز به اصلاح</button><button type="button" class="wf-btn success" data-decide="approve"><i class=ai data-ic=check></i> تایید نهایی این نسخه</button></div>'
           : '<div class="muted" style="margin-top:6px">این محتوا در حال حاضر منتظر تصمیم شما نیست.</div>') +
         "</div>";
       body.innerHTML = html;
@@ -156,15 +157,20 @@
           if (r) { d.caption_approval = { status: decision === "approve" ? "approved" : "rejected", comment: comment }; render(); }
         };
       });
+      body.querySelectorAll("#rvTags .cr-tag").forEach(function (b) {
+        b.onclick = function () { b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); };
+      });
       body.querySelectorAll("[data-decide]").forEach(function (b) {
         b.onclick = async function () {
           var action = b.getAttribute("data-decide");
           var note = body.querySelector("#rvDecisionNote").value.trim();
+          var tags = Array.prototype.map.call(body.querySelectorAll("#rvTags .cr-tag.on"), function (x) { return x.getAttribute("data-tag"); });
           var open = (version() && version().feedback || []).filter(function (x) { return x.author_type === "client" && !x.resolved; }).length;
-          if (action === "reject" && !note && !open) return window.showToast && window.showToast("لطفاً بنویسید چه چیزی باید اصلاح شود", "error");
-          var r = await window.api("/api/client_review", { content_id: d.id, action: action, comment: note }, { raw: true });
+          if (action === "reject" && !note && !open && !tags.length) return window.showToast && window.showToast("لطفاً بنویسید چه چیزی باید اصلاح شود", "error");
+          var r = await window.api("/api/client_review", { content_id: d.id, action: action, comment: note, tags: action === "reject" ? tags : [] }, { raw: true });
           if (r && r.status === "success") {
-            window.showToast && window.showToast(action === "approve" ? "محتوا تایید شد" : "درخواست اصلاح برای تیم ارسال شد", "success");
+            if (window.wfUndoBar) window.wfUndoBar(d.id, action, onDone);
+            else window.showToast && window.showToast(action === "approve" ? "محتوا تایید شد" : "درخواست اصلاح برای تیم ارسال شد", "success");
             if (r.over_limit) window.showToast && window.showToast("توجه: تعداد دورهای اصلاح از سقف قرارداد بیشتر شد؛ ممکن است هزینه جداگانه داشته باشد.", "info");
             m.close();
           } else if (r) window.showToast && window.showToast(r.message || "خطا", "error");

@@ -1,19 +1,61 @@
 <%
+  // [page, label, icon, counter key, shown in the phone's bottom bar]
   const clientNavItems = [
-    ['client-dashboard', 'خانه'],
-    ['client-review', 'تایید محتوا'],
-    ['client-requests', 'درخواست‌ها'],
-    ['client-files', 'فایل‌های تحویلی'],
-    ['client-quotes', 'پیش‌فاکتور و فاکتور'],
-    ['monthly-report', 'گزارش ماهانه'],
-    ['client-brand-kit', 'کیت برند'],
-    ['client-events', 'مناسبت‌ها'],
+    ['client-dashboard', 'خانه', 'house', '', true],
+    ['client-review', 'تایید محتوا', 'circle-check', 'review', true],
+    ['client-requests', 'درخواست‌ها', 'mail', 'requests', true],
+    ['client-quotes', 'پیش‌فاکتور و فاکتور', 'credit-card', 'money', true],
+    ['client-files', 'فایل‌های تحویلی', 'package', 'files', false],
+    ['monthly-report', 'گزارش ماهانه', 'chart-column', '', false],
+    ['client-brand-kit', 'کیت برند', 'palette', '', false],
+    ['client-events', 'مناسبت‌ها', 'calendar-days', '', false],
   ];
   const navCurrent = typeof current !== 'undefined' ? current : '';
+  const moreCurrent = clientNavItems.some(function (n) { return !n[4] && n[0] === navCurrent; });
 %>
 <link rel="stylesheet" href="assets/css/workflow.css">
 <nav class="wf-client-nav no-print" aria-label="منوی پنل کارفرما">
     <% clientNavItems.forEach(function (n) { %>
-        <a class="wf-btn <%= navCurrent === n[0] ? 'primary' : '' %>" href="<%= n[0] %>"<%- navCurrent === n[0] ? ' aria-current="page"' : '' %>><%= n[1] %></a>
+        <a class="wf-btn <%= navCurrent === n[0] ? 'primary' : '' %>" href="<%= n[0] %>"<%- navCurrent === n[0] ? ' aria-current="page"' : '' %>><%= n[1] %><% if (n[3]) { %> <span class="wf-nav-count" data-count="<%= n[3] %>" hidden></span><% } %></a>
     <% }) %>
 </nav>
+<!-- Phones: the four main sections stay at the bottom of the screen, the rest under «بیشتر». -->
+<nav class="wf-client-bottom no-print" aria-label="منوی اصلی">
+    <% clientNavItems.filter(function (n) { return n[4]; }).forEach(function (n) { %>
+        <a href="<%= n[0] %>" class="<%= navCurrent === n[0] ? 'on' : '' %>"<%- navCurrent === n[0] ? ' aria-current="page"' : '' %>>
+            <span class="ic"><i class=ai data-ic=<%= n[2] %>></i><% if (n[3]) { %><span class="wf-nav-count" data-count="<%= n[3] %>" hidden></span><% } %></span>
+            <span class="lb"><%= n[1].split(' ')[0] %></span>
+        </a>
+    <% }) %>
+    <button type="button" class="<%= moreCurrent ? 'on' : '' %>" aria-expanded="false" aria-controls="wfClientMore" onclick="var m=document.getElementById('wfClientMore');var o=m.hasAttribute('hidden');if(o){m.removeAttribute('hidden')}else{m.setAttribute('hidden','')}this.setAttribute('aria-expanded',o)">
+        <span class="ic"><i class=ai data-ic=ellipsis></i><span class="wf-nav-count" data-count="more" hidden></span></span>
+        <span class="lb">بیشتر</span>
+    </button>
+</nav>
+<div id="wfClientMore" class="wf-client-more no-print" hidden onclick="if(event.target===this)this.setAttribute('hidden','')">
+    <div class="sheet" role="menu">
+        <% clientNavItems.filter(function (n) { return !n[4]; }).forEach(function (n) { %>
+            <a role="menuitem" href="<%= n[0] %>" class="<%= navCurrent === n[0] ? 'on' : '' %>"><i class=ai data-ic=<%= n[2] %>></i> <%= n[1] %><% if (n[3]) { %> <span class="wf-nav-count" data-count="<%= n[3] %>" hidden></span><% } %></a>
+        <% }) %>
+    </div>
+</div>
+<script>
+(function () {
+    // What is waiting on the brand: one request per page, shared with the dashboard strip.
+    if (window.clientTodo) return;
+    window.clientTodo = fetch('/api/client_todo', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return (j && j.data) || null; })
+        .catch(function () { return null; });
+    window.clientTodo.then(function (t) {
+        if (!t) return;
+        var counts = { review: t.review + t.messages, requests: t.requests, money: t.quotes + t.invoices, files: t.files };
+        counts.more = counts.files;
+        var fa = function (n) { return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); };
+        document.querySelectorAll('.wf-nav-count').forEach(function (el) {
+            var n = counts[el.getAttribute('data-count')] || 0;
+            if (n > 0) { el.textContent = fa(n > 99 ? '99+' : n); el.hidden = false; el.setAttribute('aria-label', n + ' مورد'); }
+        });
+    });
+})();
+</script>

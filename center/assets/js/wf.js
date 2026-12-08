@@ -120,6 +120,115 @@
     });
   };
 
+  /** After a client decision: a bar with a countdown that can take the decision back. */
+  window.wfUndoBar = function (contentId, action, onUndo) {
+    var old = document.getElementById("wfUndoBar");
+    if (old) old.remove();
+    var secs = 20;
+    var bar = document.createElement("div");
+    bar.id = "wfUndoBar";
+    bar.className = "wf-undo-bar";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = '<span>' + (action === "approve" ? "محتوا تایید شد." : "درخواست اصلاح برای تیم ارسال شد.") + '</span>' +
+      '<button type="button" class="wf-btn sm">برگرداندن (<span class="n"></span>)</button>';
+    var n = bar.querySelector(".n");
+    var tick = function () { n.textContent = window.fa ? window.fa(secs) : secs; };
+    tick();
+    var timer = setInterval(function () { secs--; if (secs <= 0) { clearInterval(timer); bar.remove(); } else tick(); }, 1000);
+    bar.querySelector("button").onclick = async function () {
+      clearInterval(timer);
+      bar.remove();
+      var r = await window.api("/api/client_review_undo", { content_id: contentId }, { success: "تصمیم برگردانده شد" });
+      if (r && onUndo) onUndo();
+    };
+    document.body.appendChild(bar);
+  };
+
+  /**
+   * Sends cards to the brand for review. Cards with something missing (file, caption,
+   * date) are listed first, with the choice to send them anyway.
+   */
+  window.wfSendToClient = async function (ids, onDone) {
+    ids = [].concat(ids);
+    var r = await window.api("/api/send_to_client", { ids: ids });
+    if (!r) return;
+    var e = window.escapeHtml;
+    var blocked = r.blocked || [];
+    if (r.sent && r.sent.length && window.showToast) window.showToast(r.message, "success");
+    if (!blocked.length) { if (onDone) onDone(r); return; }
+    var forcible = blocked.filter(function (b) { return b.gaps.indexOf("کارفرما") === -1 && b.gaps.indexOf("تایید داخلی") === -1; });
+    var m = window.wfModal("پیش از ارسال برای کارفرما",
+      '<p class="muted" style="margin-top:0">این محتواها هنوز کامل نیستند:</p><ul class="wf-send-gaps">' + blocked.map(function (b) {
+        return "<li><b>" + e(b.title) + "</b><span>" + b.gaps.map(function (g) { return '<span class="wf-chip red">' + e(g) + "</span>"; }).join(" ") + "</span></li>";
+      }).join("") + "</ul>" +
+      '<div class="wf-actions"><button type="button" class="wf-btn" id="sgClose">بستن و تکمیل</button>' +
+      (forcible.length ? '<button type="button" class="btn-primary" id="sgForce">ارسال ' + (forcible.length > 1 ? window.fa(forcible.length) + " مورد " : "") + "با وجود این</button>" : "") + "</div>",
+      { onClose: function () { if (onDone) onDone(r); } });
+    m.q("#sgClose").onclick = function () { m.close(); };
+    var f = m.q("#sgForce");
+    if (f) f.onclick = async function () {
+      var r2 = await window.api("/api/send_to_client", { ids: forcible.map(function (b) { return b.id; }), force: true }, { success: "ارسال شد" });
+      m.close();
+      if (r2 && onDone) onDone(r2);
+    };
+  };
+
+  /** Board-card extras: the brand's change request, its unread messages and a quick "send to brand". */
+  var SENDABLE = ["in_progress", "doing", "review", "done", "needs_revision"];
+  window.cardExtrasHtml = function (item) {
+    if (!item) return "";
+    var e = window.escapeHtml;
+    var html = "";
+    if (item.status === "needs_revision" && item.client_comment) {
+      html += '<div class="card-client-note" title="' + e(item.client_comment) + '"><b>کارفرما:</b> ' + e(item.client_comment) + "</div>";
+    }
+    var thread = Array.isArray(item.thread) ? item.thread : [];
+    var unread = thread.filter(function (m) { return m.author_type === "client" && !m.read_by_staff; }).length;
+    var btns = "";
+    if (item.org_id && SENDABLE.indexOf(item.status) !== -1) {
+      btns += '<button type="button" class="card-quick-btn send" onclick="event.stopPropagation(); window.wfSendToClient(' + Number(item.id) + ', function(){ if (window.loadDepot) loadDepot(true); else location.reload(); })"><i class=ai data-ic=send></i> ارسال برای کارفرما</button>';
+    }
+    if (item.org_id && (thread.length || item.status === "client_review" || item.status === "needs_revision")) {
+      btns += '<button type="button" class="card-quick-btn msg' + (unread ? " unread" : "") + '" onclick="event.stopPropagation(); window.wfThread(' + Number(item.id) + ', { onClose: function(){ if (window.loadDepot) loadDepot(true); } })"><i class=ai data-ic=message-circle></i> ' +
+        (unread ? window.fa(unread) + " پیام تازه کارفرما" : "گفت‌وگو" + (thread.length ? " (" + window.fa(thread.length) + ")" : "")) + "</button>";
+    }
+    if (btns) html += '<div class="card-quick-row">' + btns + "</div>";
+    return html;
+  };
+
+  /** The conversation under a content card, shared by the studio and the brand. */
+  window.wfThread = async function (contentId, opts) {
+    opts = opts || {};
+    var res = await window.api("/api/content_thread?id=" + encodeURIComponent(contentId));
+    if (!res) return;
+    var e = window.escapeHtml;
+    var mine = opts.side || "staff";
+    var render = function (list) {
+      if (!list.length) return '<div class="wf-empty-sm">' + (mine === "client" ? "هنوز پیامی نیست. سؤال یا نکته‌تان را درباره این محتوا بنویسید." : "هنوز پیامی رد و بدل نشده است. پیام شما برای کارفرما هم اعلان می‌شود.") + "</div>";
+      return list.map(function (m) {
+        var who = m.author_type === mine ? "شما" : (m.author_type === "client" ? "کارفرما" : "استودیو") + " — " + e(m.author);
+        if (m.author_type === mine && mine === "staff") who = "استودیو — " + e(m.author);
+        return '<div class="wf-msg ' + (m.author_type === "client" ? "client" : "") + '"><div class="meta"><b>' + who + "</b><span>" + e(window.faDateTime ? window.faDateTime(m.at) : m.at) + "</span></div>" + e(m.text) + "</div>";
+      }).join("");
+    };
+    var m = window.wfModal("گفت‌وگو: " + (res.title || ""),
+      '<div id="thList" style="max-height:50vh;overflow-y:auto;margin-bottom:10px">' + render(res.data || []) + "</div>" +
+      '<div class="wf-row"><textarea class="form-control" id="thText" rows="2" style="flex:1" placeholder="' + (mine === "client" ? "پیام شما برای استودیو…" : "پیام برای کارفرما…") + '" aria-label="پیام"></textarea><button type="button" class="btn-primary" id="thSend">ارسال</button></div>',
+      { onClose: opts.onClose });
+    var listEl = m.q("#thList");
+    listEl.scrollTop = listEl.scrollHeight;
+    var send = async function () {
+      var text = m.q("#thText").value.trim();
+      if (!text) return m.q("#thText").focus();
+      m.q("#thSend").disabled = true;
+      var r = await window.api("/api/content_thread", { id: contentId, text: text });
+      m.q("#thSend").disabled = false;
+      if (r) { listEl.innerHTML = render(r.data || []); m.q("#thText").value = ""; listEl.scrollTop = listEl.scrollHeight; }
+    };
+    m.q("#thSend").onclick = send;
+    m.q("#thText").addEventListener("keydown", function (ev) { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send(); } });
+  };
+
   /** Jalali date picker on inputs marked with data-jdp (pages without the sidebar load it here). */
   window.wfDatePickers = function () {
     if (window.jalaliDatepicker) return;

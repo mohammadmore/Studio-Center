@@ -82,6 +82,21 @@
             font-size: 0.75rem;
         }
         
+
+        .my-today { margin: 0 0 22px; padding: 18px; border-radius: 16px; background: var(--card-bg); border: 1px solid var(--border-color); }
+        .my-today h2 { margin: 0 0 12px; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: var(--text-color, var(--text-dark)); }
+        .my-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+        .my-today-group h3 { margin: 0 0 8px; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
+        .my-today-group.red h3 { color: var(--error-text, #b91c1c); }
+        .my-today-group.amber h3 { color: #b45309; }
+        .my-today-group.purple h3 { color: var(--primary-color); }
+        .my-today-item { display: block; width: 100%; text-align: right; font-family: inherit; background: rgba(128,128,128,.06); border: 1px solid var(--border-color); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; color: var(--text-color, var(--text-dark)); }
+        .my-today-item:hover { border-color: var(--primary-color); }
+        .my-today-item b { display: block; font-size: .88rem; }
+        .my-today-item small { color: var(--text-muted); font-size: .78rem; }
+        .my-today-item .note { display: block; margin-top: 4px; font-size: .78rem; color: var(--error-text, #b91c1c); }
+        .my-today-clear { color: var(--success-text, #047857); font-weight: 600; }
+        :root[data-theme="dark"] .my-today-group.amber h3 { color: #fbbf24; }
     </style>
 </head>
 <body>
@@ -114,6 +129,7 @@
             </div>
         </div>
 
+    <section id="myToday" class="my-today" aria-label="کارهای امروز من" hidden></section>
     <div id="projectsContainer" class="projects-container">
         <div style="text-align: center; padding: 40px; color: var(--text-muted);">در حال بارگذاری پروژه‌ها...</div>
     </div>
@@ -148,7 +164,26 @@
         return s || 'ورودی خام';
     }
 
+    async function loadMyToday() {
+        const box = document.getElementById('myToday');
+        const r = window.api ? await window.api('/api/my_today', undefined, { quiet: true }) : null;
+        if (!r || !r.data) return;
+        const d = r.data;
+        const fa = n => window.toPersianDigits ? window.toPersianDigits(n) : n;
+        const item = (x, sub, note) => `<button type="button" class="my-today-item" onclick="${note === 'msg' ? `window.wfThread(${Number(x.id)}, { onClose: loadMyToday })` : `window.openContentDetails(${Number(x.id)})`}"><b>${escapeHtml(x.title)}</b><small>${escapeHtml(sub)}</small>${note && note !== 'msg' ? `<span class="note">${escapeHtml(note)}</span>` : ''}</button>`;
+        const group = (cls, icon, title, list, render) => list.length ? `<div class="my-today-group ${cls}"><h3><i class=ai data-ic=${icon}></i> ${title} (${fa(list.length)})</h3>${list.slice(0, 8).map(render).join('')}</div>` : '';
+        const html = [
+            group('red', 'alarm-clock', 'عقب‌افتاده', d.overdue, x => item(x, `${x.org ? x.org + ' — ' : ''}مرحله «${x.stage}» — ${fa(-x.days)} روز تاخیر`)),
+            group('amber', 'calendar-days', 'موعد امروز و فردا', d.soon, x => item(x, `${x.org ? x.org + ' — ' : ''}مرحله «${x.stage}» — ${x.days === 0 ? 'امروز' : 'فردا'}`)),
+            group('red', 'undo-2', 'برگشته از کارفرما', d.returned, x => item(x, x.org || '', x.comment ? 'کارفرما: ' + x.comment.slice(0, 120) : '')),
+            group('purple', 'message-circle', 'پیام تازه کارفرما', d.messages, x => item(x, `${x.org ? x.org + ' — ' : ''}${fa(x.unread)} پیام خوانده‌نشده`, 'msg')),
+        ].join('');
+        box.innerHTML = `<h2><i class=ai data-ic=list-checks></i> کارهای امروز من</h2>` + (html ? `<div class="my-today-grid">${html}</div>` : '<div class="my-today-clear"><i class=ai data-ic=circle-check></i> کار فوری یا عقب‌افتاده‌ای ندارید.</div>');
+        box.hidden = false;
+    }
+
     async function loadMyProjects() {
+        loadMyToday();
         try {
             try {
                 const setRes = await fetch('/api/manage_settings');

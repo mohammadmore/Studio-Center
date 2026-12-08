@@ -2,7 +2,7 @@ import { colleagues, invoices, leaves, notifications } from "./store/state.js";
 import { saveDatabase, withStorageLock } from "./store/db.js";
 import { addNotification } from "./utils/logger.js";
 import { normalizeJalaliDate, todayJalali } from "./utils/helpers.js";
-import { checkStageDeadlines } from "./utils/workflowUtils.js";
+import { checkStageDeadlines, remindPendingClientReviews } from "./utils/workflowUtils.js";
 import { refreshRecentStats } from "./utils/stats.js";
 import { cleanupStaleUploads } from "./routes/api_routes/uploads.js";
 import { autoSendMonthlyReports } from "./routes/api_routes/integrations.js";
@@ -100,6 +100,7 @@ export function startJobs() {
           notifyOverdueInvoices(),
           syncLeaveStatuses(),
           checkStageDeadlines(),
+          remindPendingClientReviews(),
           autoSendMonthlyReports(),
         ].some(Boolean);
         if (changed) saveDatabase();

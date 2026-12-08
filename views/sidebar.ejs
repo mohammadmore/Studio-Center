@@ -524,7 +524,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="asva-profile-cta" style="margin-top: 14px; width: 100%;">
                 <a href="my-projects" class="btn-primary" style="display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border-radius: 10px; font-size: 0.85rem; font-weight: 500; width: 100%; text-decoration: none; border: none;">
-                    پروژه‌های من
+                    پروژه‌های من <span id="my-badge" class="qf-menu-badge" style="margin-right:6px" hidden></span>
                 </a>
             </div>
         </div>
@@ -806,7 +806,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <span class="asva-arrow <%= ['requests', 'shoots', 'workload', 'timesheet', 'brand-kit'].includes(current) ? 'open' : '' %>" style="font-size:12px;">◀</span>
                 </div>
                 <ul id="workflow-menu" class="asva-submenu <%= ['requests', 'shoots', 'workload', 'timesheet', 'brand-kit'].includes(current) ? 'open' : '' %>" style="padding-right: 20px; list-style: none;">
-                    <% if (userPermissions.includes('requests')) { %><li><a href="requests" class="<%= current === 'requests' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=mail></i></span> درخواست‌ها و بریف‌ها</a></li><% } %>
+                    <% if (userPermissions.includes('requests')) { %><li><a href="requests" class="<%= current === 'requests' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=mail></i></span> درخواست‌ها و بریف‌ها <span id="rq-badge" class="qf-menu-badge" hidden></span></a></li><% } %>
                     <% if (userPermissions.includes('shoots')) { %><li><a href="shoots" class="<%= current === 'shoots' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=clapperboard></i></span> برنامه تصویربرداری</a></li><% } %>
                     <% if (userPermissions.includes('workload')) { %><li><a href="workload" class="<%= current === 'workload' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=scale></i></span> بار کاری تیم</a></li><% } %>
                     <% { %><li><a href="timesheet" class="<%= current === 'timesheet' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=timer></i></span> تایم‌شیت من</a></li><% } %>
@@ -1317,6 +1317,43 @@ window.customConfirm = function(message) {
 <script src="assets/js/wf.js"></script>
 <script src="assets/js/collection-defaults.js"></script>
 <script src="assets/js/workflow-card.js"></script>
+<script>
+// Keyboard shortcuts for the studio: N new card, / search, ? this list (Esc closes dialogs).
+(function () {
+    if (window.__asvaShortcuts) return;
+    window.__asvaShortcuts = true;
+    function typing(el) {
+        if (!el) return false;
+        var t = el.tagName;
+        return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable;
+    }
+    function dialogOpen() {
+        if (document.querySelector('.wf-overlay')) return true;
+        return [].some.call(document.querySelectorAll('.modal, #omnibarModal, .asva-dialog-backdrop'), function (m) {
+            var cs = getComputedStyle(m); return cs.display !== 'none' && cs.visibility !== 'hidden' && m.getBoundingClientRect().width > 0;
+        });
+    }
+    function help() {
+        if (!window.wfModal) return;
+        var row = function (k, t) { return '<tr><td style="padding:6px 0"><kbd class="asva-kbd">' + k + '</kbd></td><td style="padding:6px 12px">' + t + '</td></tr>'; };
+        window.wfModal('میانبرهای صفحه‌کلید', '<table style="width:100%;border-collapse:collapse">' +
+            row('N', 'کارت محتوای جدید') + row('/', 'جست‌وجو در کل سیستم') + row('Esc', 'بستن پنجره') + row('?', 'نمایش همین فهرست') +
+            '</table><p class="muted" style="font-size:.85rem">میانبرها با صفحه‌کلید فارسی هم کار می‌کنند و هنگام تایپ در فیلدها غیرفعال‌اند.</p>');
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || typing(document.activeElement)) return;
+        if (e.code === 'Slash' && e.shiftKey) { if (!dialogOpen()) { e.preventDefault(); help(); } return; }
+        if (dialogOpen()) return;
+        if (e.code === 'Slash') {
+            if (typeof window.openOmnibar === 'function') { e.preventDefault(); window.openOmnibar(); }
+        } else if (e.code === 'KeyN' && !e.shiftKey) {
+            e.preventDefault();
+            if (typeof window.openAddContentModal === 'function') window.openAddContentModal();
+            else location.href = 'depot?new=1';
+        }
+    });
+})();
+</script>
 <script src="assets/js/jalalidatepicker.min.js" defer></script>
 <script>
     let checkJdpIntervalSidebar = setInterval(function() {
@@ -2187,6 +2224,27 @@ window.resetShortcuts = async function() {
     };
     var cached = null;
     try { cached = JSON.parse(sessionStorage.getItem('asva-qf-count') || 'null'); } catch (e) {}
+    // "My projects" (urgent items for me) and "Requests" (new briefs), cached for a minute.
+    (function () {
+        function paint(d) {
+            [['my-badge', d.my], ['rq-badge', d.requests]].forEach(function (p) {
+                var el = document.getElementById(p[0]);
+                if (!el) return;
+                el.hidden = !p[1];
+                el.textContent = p[1] > 99 ? '۹۹+' : (window.toPersianDigits ? window.toPersianDigits(String(p[1] || 0)) : String(p[1] || 0));
+            });
+        }
+        var c = null;
+        try { c = JSON.parse(sessionStorage.getItem('asva-staff-counts') || 'null'); } catch (e) {}
+        if (c && Date.now() - c.at < 60000) return paint(c.d);
+        setTimeout(function () {
+            fetch('/api/staff_counts', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+                if (!j || j.status !== 'success') return;
+                paint(j.data);
+                try { sessionStorage.setItem('asva-staff-counts', JSON.stringify({ d: j.data, at: Date.now() })); } catch (e) {}
+            }).catch(function () {});
+        }, 700);
+    })();
     if (cached && Date.now() - cached.at < 60000) { show(cached.n); return; }
     if (!document.getElementById('qf-badge')) return;
     setTimeout(function () {

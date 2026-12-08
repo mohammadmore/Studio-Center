@@ -67,8 +67,19 @@
                         ${r.content_type ? statusChip(r.content_type, '') : ''}
                         ${(r.attachments || []).length ? `<span class="wf-chip"><i class=ai data-ic=paperclip></i> ${escapeHtml(fa(r.attachments.length))}</span>` : ''}
                         ${(r.messages || []).length ? `<span class="wf-chip"><i class=ai data-ic=message-circle></i> ${escapeHtml(fa(r.messages.length))}</span>` : ''}
+                        <span style="flex:1"></span>
+                        ${['new', 'accepted'].includes(r.status) ? `<button type="button" class="wf-btn sm primary" onclick="event.stopPropagation();quickConvert(${r.id})"><i class=ai data-ic=circle-check></i> تبدیل به کارت</button>` : ''}
+                        ${r.content_id ? `<a class="wf-btn sm" href="depot?open=${r.content_id}" onclick="event.stopPropagation()">باز کردن کارت</a>` : ''}
                     </div>
                 </div>`).join('');
+        }
+
+        async function quickConvert(id) {
+            const r = items.find(x => x.id == id);
+            if (!r) return;
+            if (!(await window.customConfirm(`از درخواست «${r.title}» کارت تولید ساخته شود؟ عنوان، توضیحات، پیوست‌ها و مهلت خودکار منتقل می‌شوند و کارفرما خبردار می‌شود.`))) return;
+            const res = await api('/api/requests', { action: 'convert', id: r.id }, { success: 'کارت تولید ساخته شد' });
+            if (res) load();
         }
 
         function briefHtml(r) {
@@ -89,11 +100,12 @@
                 <h4 style="margin:14px 0 6px">گفت‌وگو با کارفرما</h4>
                 ${msgs || '<div class="wf-empty-sm">پیامی رد و بدل نشده است.</div>'}
                 <div class="wf-row"><input class="form-control" id="rqMsg" placeholder="سؤال یا پاسخ برای کارفرما…" style="flex:1" aria-label="پیام"><button type="button" class="wf-btn" id="rqSend">ارسال پیام</button></div>
-                ${r.content_id ? `<div class="wf-actions"><a class="wf-btn" href="depot">کارت تولید ساخته شد (وضعیت: ${escapeHtml(r.content_status || '')})</a></div>` : ''}
+                ${r.content_id ? `<div class="wf-actions"><a class="wf-btn" href="depot?open=${r.content_id}">باز کردن کارت تولید (وضعیت: ${escapeHtml(r.content_status || '')})</a></div>` : ''}
                 ${open ? `<div class="wf-card" style="margin-top:14px">
                     <h3>تبدیل به کارت تولید</h3>
                     <label class="wf-label">مدیر پروژه<select class="form-control" id="rqPm">${optionList(window.allColleagues, 'id', 'full_name', '', '— انتخاب —')}</select></label>
-                    <label class="wf-label">مراحل تولید (با کاما جدا کنید)<input class="form-control" id="rqStages" placeholder="ایده و سناریو، تصویربرداری، تدوین"></label>
+                    <div class="wf-label">مراحل تولید</div>
+                    <div class="wf-row" id="rqStages" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">${(settingsData.stages || []).filter(s => s.is_active !== 0).map(s => `<label class="wf-chip" style="cursor:pointer"><input type="checkbox" value="${escapeHtml(s.setting_key)}"> ${escapeHtml(s.setting_key)}</label>`).join('') || '<span class="muted">مرحله‌ای در تنظیمات تعریف نشده است.</span>'}</div>
                     <div class="wf-actions">
                         <button type="button" class="wf-btn" id="rqInfo"><i class=ai data-ic=circle-help></i> درخواست اطلاعات بیشتر</button>
                         <button type="button" class="wf-btn danger" id="rqReject">رد درخواست</button>
@@ -116,8 +128,8 @@
             m.q('#rqInfo').onclick = () => setStatus('needs_info', 'چه اطلاعاتی لازم است؟');
             m.q('#rqReject').onclick = () => setStatus('rejected', 'دلیل رد (برای کارفرما نمایش داده می‌شود):');
             m.q('#rqConvert').onclick = async () => {
-                const stages = m.q('#rqStages').value.split(/[,،]/).map(s => s.trim()).filter(Boolean);
-                const res = await api('/api/requests', { action: 'convert', id: r.id, project_manager_id: m.q('#rqPm').value, stages }, { success: 'کارت تولید ساخته شد' });
+                const stages = [...m.q('#rqStages').querySelectorAll('input:checked')].map(x => x.value);
+                const res = await api('/api/requests', { action: 'convert', id: r.id, project_manager_id: m.q('#rqPm').value, stages }, { success: 'کارت تولید ساخته شد؛ کارفرما هم خبردار شد' });
                 if (res) { m.close(); load(); }
             };
         }

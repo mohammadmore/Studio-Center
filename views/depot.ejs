@@ -237,6 +237,12 @@ let selectedBatchIds = [];
 
 let lastCheckedCheckboxValue = null;
 
+function quickBatch(action) {
+    openBatchEditModal();
+    const sel = document.getElementById('batchAction');
+    if (sel) { sel.value = action; toggleBatchFields(); }
+}
+
 function toggleBatchSelect(event, id, isChecked) {
     id = parseInt(id);
     
@@ -840,13 +846,16 @@ async function submitBatchEdit() {
             </div>
 
     <!-- Batch Actions UI -->
-    <div id="batchActionsBar" style="display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 2147483647;  color: white; padding: 14px 28px; border-radius: 100px; align-items: center; justify-content: space-between; box-shadow: 0 10px 30px rgba(79, 70, 229, 0.4); min-width: 100%; max-width: 450px; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.2);">
+    <div id="batchActionsBar" style="display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 2147483647; background: var(--primary-fill, #4338ca); color: white; padding: 14px 28px; border-radius: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: 0 10px 30px rgba(79, 70, 229, 0.4); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; border: 1px solid rgba(255,255,255,0.2);">
         <div>
             <span id="batchCount" style="font-weight: bold; font-size: 1.1rem; margin-left: 12px;">0 محتوا انتخاب شده</span>
             <button onclick="clearBatchSelection()" style="background: transparent; border: 1px solid white; color: white; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">لغو انتخاب</button>
         </div>
-        <div>
-            <button onclick="openBatchEditModal()" style="background: var(--card-bg); color: var(--primary-color); border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;"><svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle;'><path d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/><path d='m15 5 4 4'/></svg> ویرایش گروهی</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" onclick="window.wfSendToClient(selectedBatchIds.slice(), () => { clearBatchSelection(); loadDepot(true); })" style="background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.5); padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><i class=ai data-ic=send></i> ارسال برای کارفرما</button>
+            <button type="button" onclick="quickBatch('status')" style="background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.5); padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer;">تغییر وضعیت</button>
+            <button type="button" onclick="quickBatch('manager')" style="background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.5); padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer;">تعیین مدیر</button>
+            <button onclick="openBatchEditModal()" style="background: #fff; color: #4338ca; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;"><svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle;'><path d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/><path d='m15 5 4 4'/></svg> ویرایش گروهی</button>
         </div>
     </div>
 
@@ -1061,6 +1070,7 @@ async function submitBatchEdit() {
                     if (typeof filterCards === 'function') filterCards();
                 }
 
+                if (urlParams.get('new') === '1') setTimeout(() => openAddContentModal(), 300);
                 if (openId) {
                     setTimeout(() => openContentDetails(openId), 500);
                 }
@@ -1494,6 +1504,7 @@ function renderKanbanBoard(allItems) {
                             <svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/></svg> مدیر: ${mgrDisplay}
                         </div>
                         ${teamHtml}
+                        ${window.cardExtrasHtml ? window.cardExtrasHtml(item) : ''}
                         ${(()=>{
                             let warningHtml = '';
                             if (statusKey === 'done') {
