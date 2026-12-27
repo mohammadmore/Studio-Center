@@ -6,12 +6,13 @@ import {
   collections,
   contents,
   organizations,
+  invoices,
 } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js";
 import { hasPermission, normalizePasswordInput, passwordConfirmProblem, passwordProblem, stripSecrets } from "../../utils/authUtils.js";
 import { nextId, safeColor, safeUrl, toInt } from "../../utils/helpers.js";
-import { findOrgByRef, moveToRecycleBin, recordBulkAdd } from "../../utils/contentUtils.js";
+import { findOrgByRef, moveToRecycleBin, recordBulkAdd, takeOrgRows } from "../../utils/contentUtils.js";
 import { isUsernameTaken } from "./users.js";
 import { clientView } from "./client.js";
 import { cleanCollectionDefaults, effectiveCollectionDefaults } from "../../utils/collectionDefaults.js";
@@ -339,7 +340,10 @@ subRouter.post("/manage_orgs", checkPermission("organizations"), (req: any, res)
     const related = contents.filter((c) => c.org_id == org.id);
     const binId = moveToRecycleBin("organizations", org, org.org_name || "سازمان", req.user, {
       related_contents: related,
+      related_rows: takeOrgRows(org.id),
     });
+    // Invoices stay (they are the studio's accounts), with the name they were issued to.
+    for (const inv of invoices) if (inv.org_id == org.id) inv.org_name = org.org_name;
     organizations.splice(organizations.indexOf(org), 1);
     for (let i = contents.length - 1; i >= 0; i--) {
       if (contents[i].org_id == org.id) contents.splice(i, 1);

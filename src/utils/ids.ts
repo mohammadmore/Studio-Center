@@ -42,6 +42,7 @@ export function syncIdCounters() {
     if (b?.data?.org_id) raiseLastId("organizations", b.data.org_id);
     for (const c of b?.related_contents || []) raiseLastId("contents", c?.id);
     for (const c of b?.related_collections || []) raiseLastId("collections", c?.id);
+    for (const [name, rows] of Object.entries(b?.related_rows || {})) for (const r of rows as any[]) raiseLastId(name, r?.id);
   }
   for (const op of batch_operations) {
     for (const p of op?.previous_states || []) raiseLastId("contents", p?.id);
@@ -112,6 +113,7 @@ export function renumberDeletedOrg(binItem: any) {
     }
   }
   for (const c of binItem.related_contents || []) if (c?.org_id == oldId) c.org_id = newId;
+  for (const rows of Object.values(binItem.related_rows || {})) for (const r of rows as any[]) if (r?.org_id == oldId) r.org_id = newId;
   binItem.data = { ...binItem.data, id: newId };
   return moved;
 }

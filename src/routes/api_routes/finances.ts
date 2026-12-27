@@ -6,7 +6,7 @@ import { checkPermission, clientOrgId } from "../../middleware/auth.js";
 import { hasPermission, stripSecrets } from "../../utils/authUtils.js";
 import { moveToRecycleBin } from "../../utils/contentUtils.js";
 import { addNotification } from "../../utils/logger.js";
-import { nextId, normalizeJalaliDate, parseAmount, todayJalali } from "../../utils/helpers.js";
+import { nextId, normalizeJalaliDate, parseAmount, parseJalaliInput, todayJalali } from "../../utils/helpers.js";
 
 export function priceOf(type: string) {
   const list = Array.isArray(settings.content_type) ? settings.content_type : [];
@@ -407,7 +407,7 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
       if (amount > left) {
         return res.status(400).json({ status: "error", message: `مبلغ از مانده‌ی فاکتور (${Math.max(0, left).toLocaleString("fa-IR")} ${currencyName(inv)}) بیشتر است` });
       }
-      if (req.body.date && !normalizeJalaliDate(req.body.date)) {
+      if (req.body.date && !parseJalaliInput(req.body.date).ok) {
         return res.status(400).json({ status: "error", message: "تاریخ پرداخت نامعتبر است" });
       }
       recordPayment(inv, amount, req, { date: normalizeJalaliDate(req.body.date) || todayJalali(), note: String(req.body.note || "").trim().slice(0, 300) });

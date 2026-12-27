@@ -18,8 +18,11 @@ import {
   addDaysToJalali,
   nextId,
   INVALID_DATE_MESSAGE,
+  jalaliMonthDays,
   normalizeJalaliDate,
+  parseJalaliCell,
   parseJalaliInput,
+  todayJalali,
   toInt,
 } from "../../utils/helpers.js";
 import {
@@ -84,23 +87,49 @@ function orgMap() {
   return map;
 }
 
-/** Creates the follow-up cards of a recurring card (bounded, with padded dates). */
-function addRecurrences(card: any, interval: any, count: any) {
+/**
+ * Creates the follow-up cards of a recurring card (bounded, with padded dates). Saving the same
+ * card again only adds the ones still missing; when its date or interval changed, those not yet
+ * published move along.
+ */
+function addRecurrences(card: any, interval: any, count: any, redate = false) {
   const days = toInt(interval) || 0;
   const total = Math.min(toInt(count) || 0, MAX_RECURRENCES);
   if (days <= 0 || total <= 1 || !normalizeJalaliDate(card.publish_date)) return;
-  for (let i = 1; i < total; i++) {
+  const existing = contents
+    .filter((c) => c.parent_id == card.id && c.is_recurrence_instance)
+    .sort((a, b) => (a.recurrence_index || 0) - (b.recurrence_index || 0) || String(a.publish_date).localeCompare(String(b.publish_date)));
+  existing.forEach((c, n) => (c.recurrence_index = n + 1));
+  if (redate) {
+    for (const c of existing) {
+      if (c.status !== "published" && c.status !== "archived") c.publish_date = addDaysToJalali(card.publish_date, c.recurrence_index * days);
+    }
+  }
+  const today = todayJalali();
+  // A repeat was deleted or not: only those beyond the ones already made are new.
+  for (let i = Math.max(existing.length, Number(card.recurrences_made) || 0) + 1; i < total; i++) {
+    const date = addDaysToJalali(card.publish_date, i * days);
+    const { review_versions, published_platforms, platform_metrics, client_review_undo, ...rest } = JSON.parse(JSON.stringify(card));
     contents.push({
-      ...JSON.parse(JSON.stringify(card)),
+      ...rest,
       id: nextId(contents),
-      publish_date: addDaysToJalali(card.publish_date, i * days),
+      publish_date: date,
+      // The first post being out does not make the coming ones published.
+      status: card.status === "published" && date > today ? "ready_to_publish" : card.status,
+      recurrence_index: i,
       is_recurrence_instance: true,
       parent_id: card.id,
       activity_log: [],
       comments: [],
     });
   }
+  card.recurrences_made = Math.max(Number(card.recurrences_made) || 0, total - 1);
 }
+
+/** Every status a card can have; anything else would put it in no column of the board. */
+const CARD_STATUSES = new Set(["raw", "todo", "doing", "in_progress", "review", "client_review", "pending_client_review", "needs_revision", "done", "approved_by_client", "ready_to_publish", "scheduled", "published", "archived"]);
+const isCardStatus = (v: unknown) => typeof v === "string" && CARD_STATUSES.has(v);
+const UNKNOWN_STATUS = { status: "error", message: "این وضعیت در سیستم تعریف نشده است" };
 
 /**
  * The board list leaves out each card's history (activity log and edit history, the parts that
@@ -184,6 +213,9 @@ subRouter.post("/bulk_schedule_contents", checkPermission(["calendar", "depot"])
         `ردیف ${rowNum}: شناسه ${contentId} مربوط به «${expectedOrgName}» است، اما شما «${providedOrgName}» را وارد کرده‌اید.`,
       );
     }
+    if (!parseJalaliCell(item.publish_date).ok) {
+      warnings.push(`ردیف ${rowNum}: تاریخ «${String(item.publish_date).slice(0, 30)}» نامعتبر است و ثبت نمی‌شود.`);
+    }
     validUpdates.push({ card, item });
   });
   if (validUpdates.length === 0 && warnings.length === 0) {
@@ -193,8 +225,8 @@ subRouter.post("/bulk_schedule_contents", checkPermission(["calendar", "depot"])
     return res.json({ status: "warning", warnings });
   }
   validUpdates.forEach(({ card, item }) => {
-    const date = normalizeJalaliDate(item.publish_date);
-    if (date) card.publish_date = date;
+    const date = parseJalaliCell(item.publish_date);
+    if (date.ok && date.value) card.publish_date = date.value;
     if (item.publish_time) card.publish_time = String(item.publish_time);
   });
   saveDatabase();
@@ -221,15 +253,20 @@ subRouter.post("/schedule_content", checkPermission(["calendar", "depot"]), (req
   }
   const date = parseJalaliInput(publish_date);
   if (!date.ok) return res.status(400).json({ status: "error", message: INVALID_DATE_MESSAGE });
+  if (req.body.status && !isCardStatus(req.body.status)) return res.status(400).json(UNKNOWN_STATUS);
+  const redate = card.publish_date !== date.value || Number(card.recurrence_interval_days) !== Number(recurrence_interval_days);
   card.publish_date = date.value;
   if (publish_time !== undefined) card.publish_time = publish_time;
   if (req.body.status) card.status = req.body.status;
-  card.is_recurring = !!is_recurring;
-  card.recurrence_interval_days = recurrence_interval_days;
-  card.recurrence_count = recurrence_count;
-  card.count_in_stats = count_in_stats;
+  // Moving a card without touching the repeat box keeps its repeat settings.
+  if (is_recurring !== undefined && !card.is_recurrence_instance) {
+    card.is_recurring = !!is_recurring;
+    card.recurrence_interval_days = recurrence_interval_days;
+    card.recurrence_count = recurrence_count;
+  }
+  if (count_in_stats !== undefined) card.count_in_stats = count_in_stats;
   logContentActivity(card, req, `زمان انتشار را روی ${card.publish_date || "بدون تاریخ"} تنظیم کرد`);
-  if (is_recurring) addRecurrences(card, recurrence_interval_days, recurrence_count);
+  if (is_recurring && !card.is_recurrence_instance) addRecurrences(card, recurrence_interval_days, recurrence_count, redate);
   saveDatabase();
   emitToStaff("content_updated", { contentId: card.id, card });
   return res.json({ status: "success", message: "محتوا برنامه‌ریزی شد" });
@@ -263,6 +300,7 @@ subRouter.post("/add_content", checkPermission(CONTENT_PERMS), (req: any, res) =
     if (!status || typeof status !== "string") {
       return res.status(400).json({ status: "error", message: "وضعیت نامعتبر" });
     }
+    if (!isCardStatus(status)) return res.status(400).json(UNKNOWN_STATUS);
     if (blockedForClient(req, card, status)) {
       return res.status(400).json({ status: "error", message: SEND_TO_CLIENT_BLOCKED });
     }
@@ -444,6 +482,8 @@ subRouter.post(
         return res.status(400).json({ status: "error", message: "حداکثر ۵۰۰۰ ردیف در هر بار مجاز است" });
       }
       let startId = nextId(contents);
+      let badDates = 0;
+      let heldForApproval = 0;
       for (const raw of rawItems) {
         if (!raw || typeof raw !== "object") continue;
         const title =
@@ -547,7 +587,9 @@ subRouter.post(
           }
         }
         const targetStatus = importStatus(raw["وضعیت"] ?? raw["status"]);
-        const publishDate = normalizeJalaliDate(raw["تاریخ انتشار"] || raw["publish_date"] || "");
+        const dateCell = parseJalaliCell(raw["تاریخ انتشار"] || raw["publish_date"] || "");
+        if (!dateCell.ok) badDates++;
+        const publishDate = dateCell.value;
         const publishTime = (
           raw[
             "ساعت انتشار"
@@ -607,6 +649,11 @@ subRouter.post(
           components_count: raw.components_count || {},
           created_at: new Date().toISOString(),
         };
+        // The internal approval rule holds for imported cards too: they wait in the studio's review.
+        if (blockedForClient(req, { ...newContent, status: "raw" }, targetStatus)) {
+          newContent.status = "review";
+          heldForApproval++;
+        }
         if (collectionInput) newContent.collection_id = findOrCreateCollection(collectionInput, targetOrgId).id;
         contents.unshift(newContent);
         addedContents.push(newContent);
@@ -628,7 +675,12 @@ subRouter.post(
       saveDatabase();
       return res.json({
         status: "success",
-        message: `${addedContents.length} محتوای جدید با موفقیت به دپو افزوده شد`,
+        message:
+          `${addedContents.length} محتوای جدید با موفقیت به دپو افزوده شد` +
+          (badDates ? `؛ تاریخ ${badDates} ردیف نامعتبر بود و خالی ماند` : "") +
+          (heldForApproval ? `؛ ${heldForApproval} محتوا چون تایید داخلی ندارد در «ارزیابی استودیو» قرار گرفت` : ""),
+        invalid_dates: badDates,
+        held_for_approval: heldForApproval,
         imported_count: addedContents.length,
         data: addedContents,
       });
@@ -679,7 +731,12 @@ subRouter.post("/recycle_bin", (req: any, res) => {
       return res.status(400).json({ status: "error", message: "این مورد قبلا بازیابی شده است" });
     }
     saveDatabase();
-    return res.json({ status: "success", message: "با موفقیت بازیابی شد" });
+    return res.json({
+      status: "success",
+      message: binItem.freed_username
+        ? `بازیابی شد؛ نام کاربری «${binItem.freed_username}» حالا متعلق به حساب دیگری است، برای این برند نام کاربری تازه بگذارید`
+        : "با موفقیت بازیابی شد",
+    });
   }
   if (action === "delete_again") {
     // Undo of a restore: the item goes back into the bin.
@@ -783,20 +840,44 @@ subRouter.post("/apply_content_template", checkPermission(["templates", "calenda
   if (!Array.isArray(tplItems) || !y || !m || m < 1 || m > 12) {
     return res.json({ status: "error", message: "اطلاعات قالب نامعتبر است" });
   }
+  // Suggestions of an earlier use of this template (open or already turned into a card) are not made again.
+  const orgId = toInt(org_id);
+  const key = (s: any) => [s.day, s.content_type || "", s.topic || ""].join("|");
+  const before = new Map<string, number>();
+  for (const s of templateSuggestions) {
+    if (s.org_id == orgId && s.year === y && s.month === m && s.status !== "dismissed") before.set(key(s), (before.get(key(s)) || 0) + 1);
+  }
+  const lastDay = jalaliMonthDays(y, m);
+  let added = 0;
+  let skipped = 0;
   for (const item of tplItems) {
-    templateSuggestions.push({
+    const suggestion = {
       id: nextId(templateSuggestions),
-      org_id: toInt(org_id),
+      org_id: orgId,
       year: y,
       month: m,
-      day: toInt(item.dayOffset) || 1,
+      // "Day 31" of a shorter month is its last day.
+      day: Math.min(lastDay, Math.max(1, toInt(item.dayOffset) || 1)),
       content_type: item.type,
       topic: item.topic,
       status: "pending",
-    });
+    };
+    const left = before.get(key(suggestion)) || 0;
+    if (left > 0) {
+      before.set(key(suggestion), left - 1);
+      skipped++;
+      continue;
+    }
+    templateSuggestions.push(suggestion);
+    added++;
   }
   saveDatabase();
-  res.json({ status: "success", message: "قالب با موفقیت اعمال شد" });
+  res.json({
+    status: "success",
+    added,
+    skipped,
+    message: !added && skipped ? "این قالب قبلا برای همین ماه اعمال شده است" : skipped ? `قالب اعمال شد؛ ${skipped} پیشنهاد از قبل وجود داشت` : "قالب با موفقیت اعمال شد",
+  });
 });
 
 subRouter.post("/dismiss_template_suggestion", checkPermission(["calendar", "depot"]), (req, res) => {
@@ -815,7 +896,7 @@ subRouter.post("/fulfill_template_suggestion", checkPermission(["calendar", "dep
   const c = contents.find((x) => x.id == content_id);
   if (c) {
     const m = String(sug.month).padStart(2, "0");
-    const d = String(sug.day || 1).padStart(2, "0");
+    const d = String(Math.min(sug.day || 1, jalaliMonthDays(sug.year, sug.month))).padStart(2, "0");
     c.publish_date = `${sug.year}/${m}/${d}`;
     if (c.status === "raw") c.status = "todo";
   }
@@ -929,6 +1010,7 @@ subRouter.post("/batch_edit_contents", checkPermission(["depot", "calendar"]), (
   const username = actorName(req);
   const previousStates: any[] = [];
   const deletedBinIds: number[] = [];
+  if (action === "status" && status && !isCardStatus(status)) return res.status(400).json(UNKNOWN_STATUS);
   let updatedCount = 0;
   let skippedForApproval = 0;
 
@@ -1050,6 +1132,38 @@ subRouter.post("/batch_edit_contents", checkPermission(["depot", "calendar"]), (
   });
 });
 
+const EDIT_FIELDS: Record<string, string> = {
+  title: "عنوان", caption: "کپشن", video_link: "لینک ویدیو", cover_link: "لینک کاور", org_id: "برند", collection_id: "مجموعه",
+  content_type: "نوع محتوا", project_manager: "مدیر پروژه", assigned_colleagues: "همکاران", publish_date: "تاریخ انتشار",
+  publish_time: "ساعت انتشار", publish_platforms: "پلتفرم‌ها", stages: "مراحل تولید", status: "وضعیت", components_count: "تعداد اجزا",
+};
+
+/**
+ * The edit form sends, with each field it changes, the value it had when the form was opened.
+ * When someone else changed that field meanwhile, the save stops and says so instead of
+ * silently overwriting their work. Fields nobody else touched are saved side by side.
+ */
+function editConflict(card: any, expected: any) {
+  if (!expected || typeof expected !== "object") return null;
+  const flat = (v: any): string => {
+    if (v === null || v === undefined || v === "") return "";
+    if (Array.isArray(v)) return v.length ? JSON.stringify(v.map(String).sort()) : "";
+    if (typeof v === "object") return Object.keys(v).length ? JSON.stringify(Object.keys(v).sort().map((k) => [k, String(v[k])])) : "";
+    return String(v).replace(/\r\n/g, "\n").trim();
+  };
+  const fields = Object.keys(EDIT_FIELDS).filter((f) => f in expected && flat(expected[f]) !== flat(card[f]));
+  if (!fields.length) return null;
+  const last = Array.isArray(card.activity_log) ? card.activity_log[0] : null;
+  const who = last?.user || "";
+  return {
+    status: "error",
+    code: "conflict",
+    fields: fields.map((f) => ({ key: f, label: EDIT_FIELDS[f], current: card[f] ?? null })),
+    changed_by: who,
+    message: `هم‌زمان با شما «${fields.map((f) => EDIT_FIELDS[f]).join("، ")}»${who ? ` توسط ${who}` : ""} تغییر کرده است.`,
+  };
+}
+
 subRouter.post("/update_content_details", (req: any, res) => {
   const {
     id,
@@ -1076,6 +1190,9 @@ subRouter.post("/update_content_details", (req: any, res) => {
   if (status !== undefined && blockedForClient(req, card, status)) {
     return res.status(400).json({ status: "error", message: SEND_TO_CLIENT_BLOCKED });
   }
+  if (status !== undefined && !isCardStatus(status)) return res.status(400).json(UNKNOWN_STATUS);
+  const conflict = req.body.force === true ? null : editConflict(card, req.body.expected);
+  if (conflict) return res.status(409).json(conflict);
   // Assigned colleagues without content permissions may only work on the card itself.
   const isManager = hasPermission(req.user, CONTENT_PERMS);
   const changes: string[] = [];

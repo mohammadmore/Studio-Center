@@ -132,7 +132,7 @@
                     invById[inv.id] = inv;
                     invTypes[inv.id] = isQuote ? 'quote' : 'invoice';
                     const org = orgs.find(o => o.id == inv.org_id);
-                    const orgName = org ? org.org_name : 'نامشخص';
+                    const orgName = org ? org.org_name : (inv.org_name ? inv.org_name + ' (حذف‌شده)' : 'نامشخص');
                     const st = statusMap[inv.status] || statusMap['draft'];
                     
                     const paidText = inv.paid_amount > 0 ? ` (پرداختی: ${formatFarsiMoney(inv.paid_amount)})` : '';

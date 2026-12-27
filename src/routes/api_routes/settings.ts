@@ -10,7 +10,7 @@ import { getBlobStore, saveDatabase } from "../../store/db.js";
 import { checkPermission, isClient } from "../../middleware/auth.js";
 import { nextId, parseAmount, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
 import { extensionOf, FONT_EXTENSIONS, isSafeFileName, randomFileName } from "../../utils/files.js";
-import { renameStageEverywhere } from "../../utils/stageRename.js";
+import { renameContentTypeEverywhere, renameStageEverywhere } from "../../utils/stageRename.js";
 
 const DEFAULT_FONT = "vazirmatn";
 const MAX_FONT_BYTES = 5 * 1024 * 1024;
@@ -96,7 +96,10 @@ subRouter.post(
           if (group === "stages" && itemName && String(itemName).trim() !== String(item.setting_key || "").trim()) {
             renamedCards = renameStageEverywhere(item.setting_key, itemName);
           }
-          if (itemName) item.setting_key = group === "stages" ? String(itemName).trim() : itemName;
+          if (group === "content_type" && itemName && String(itemName).trim() !== String(item.setting_key || "").trim()) {
+            renamedCards = renameContentTypeEverywhere(item.setting_key, itemName);
+          }
+          if (itemName) item.setting_key = String(itemName).trim();
           if (price !== void 0 && price !== "") {
             // "120,000" or "۱۲۰٬۰۰۰" is 120000 (parseInt read it as 120, or 0).
             (item as any).price = Math.round(parseAmount(price));
@@ -110,7 +113,7 @@ subRouter.post(
           return res.json({
             status: "success",
             message: renamedCards
-              ? `تغییرات ذخیره شد؛ نام مرحله در ${renamedCards.toLocaleString("fa-IR")} محتوا هم عوض شد`
+              ? `تغییرات ذخیره شد؛ نام جدید در ${renamedCards.toLocaleString("fa-IR")} محتوا هم عوض شد`
               : "تغییرات ذخیره شد",
             renamed_cards: renamedCards,
           });

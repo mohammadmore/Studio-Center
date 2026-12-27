@@ -1,32 +1,15 @@
 import express from "express";
-import { colleagues, contents, leaves } from "../../store/state.js";
+import { colleagues, leaves } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
 import { isAdmin } from "../../utils/authUtils.js";
 import { addNotification } from "../../utils/logger.js";
-import { nextId, normalizeJalaliDate, toInt, todayJalali } from "../../utils/helpers.js";
+import { INVALID_DATE_MESSAGE, nextId, normalizeJalaliDate, parseJalaliInput, toInt, todayJalali } from "../../utils/helpers.js";
+import { returnWork } from "../../utils/leaveHandover.js";
 import { syncLeaveStatuses } from "../../jobs.js";
 
 const subRouter = express.Router();
 const LEAVE_STATUSES = ["pending", "approved", "rejected"];
-
-/** Hands the work of a colleague on leave over to the substitute. */
-function reassignToSubstitute(leave: any) {
-  const colleague = colleagues.find((c) => c.id == leave.user_id);
-  const sub = colleagues.find((c) => c.id == leave.substitute_id);
-  if (!colleague || !sub) return;
-  const matches = (ref: unknown) =>
-    ref === colleague.full_name || ref == colleague.id || ref === colleague.username;
-  contents.forEach((c) => {
-    if (c.status === "published" || c.status === "archived") return;
-    if (matches(c.project_manager)) c.project_manager = sub.full_name;
-    if (Array.isArray(c.assigned_colleagues)) {
-      c.assigned_colleagues = Array.from(
-        new Set(c.assigned_colleagues.map((ref: unknown) => (matches(ref) ? sub.full_name : ref))),
-      );
-    }
-  });
-}
 
 subRouter.get("/get_leaves", checkPermission("leaves"), (req: any, res) => {
   const sessionUser = req.user;
@@ -46,7 +29,7 @@ subRouter.get("/get_leaves", checkPermission("leaves"), (req: any, res) => {
   const total = filtered.length;
   if (isHistory) filtered = filtered.slice((page - 1) * limit, page * limit);
 
-  const data = filtered.map((l) => {
+  const data = filtered.map(({ handover, work_returned, ...l }) => {
     const user = colleagues.find((c) => c.id == l.user_id);
     const sub = colleagues.find((c) => c.id == l.substitute_id);
     return {
@@ -68,9 +51,8 @@ subRouter.post("/update_leave", checkPermission("leaves"), (req: any, res) => {
   }
   const leave = leaves.find((l) => l.id == id);
   if (!leave) return res.status(404).json({ status: "error", message: "مرخصی یافت نشد." });
-  const wasApproved = leave.status === "approved";
   leave.status = status;
-  if (status === "approved" && !wasApproved && leave.substitute_id) reassignToSubstitute(leave);
+  // Also hands the work to the substitute while the leave runs, and back afterwards.
   syncLeaveStatuses();
   addNotification(
     "وضعیت درخواست مرخصی",
@@ -96,6 +78,7 @@ subRouter.post("/delete_leave", checkPermission("leaves"), (req: any, res) => {
   if (!isAdmin(req.user) && leave.status !== "pending") {
     return res.status(403).json({ status: "error", message: "مرخصی بررسی‌شده قابل حذف نیست" });
   }
+  returnWork(leave);
   leaves.splice(idx, 1);
   syncLeaveStatuses();
   saveDatabase();
@@ -111,8 +94,11 @@ subRouter.post("/save_leave", checkPermission("leaves"), (req: any, res) => {
     return res.status(403).json({ status: "error", message: "شما فقط می‌توانید برای خود مرخصی ثبت کنید" });
   }
   const today = todayJalali();
-  const start = normalizeJalaliDate(req.body.start_date) || today;
-  const end = normalizeJalaliDate(req.body.end_date) || start;
+  const startInput = parseJalaliInput(req.body.start_date);
+  const endInput = parseJalaliInput(req.body.end_date);
+  if (!startInput.ok || !endInput.ok) return res.status(400).json({ status: "error", message: INVALID_DATE_MESSAGE });
+  const start = startInput.value || today;
+  const end = endInput.value || start;
   if (end < start) {
     return res.status(400).json({ status: "error", message: "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد." });
   }

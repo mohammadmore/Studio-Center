@@ -22,6 +22,9 @@ const appRoot = findAppRoot();
 // .env next to the app (or in the working directory) fills in unset variables.
 dotenv.config({ path: [path.join(appRoot, ".env"), path.resolve(".env")], quiet: true });
 
+// "Today" is the studio's day: a host running on UTC was a day behind until 03:30.
+process.env.TZ = env.APP_TIMEZONE || "Asia/Tehran";
+
 const isProduction = env.NODE_ENV === "production";
 
 function bool(value: string | undefined, fallback: boolean) {

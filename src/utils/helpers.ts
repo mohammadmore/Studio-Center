@@ -51,6 +51,16 @@ export function parseJalaliInput(value: unknown): { ok: boolean; value: string }
   return { ok: true, value: `${m[1]}/${m[2].padStart(2, "0")}/${m[3].padStart(2, "0")}` };
 }
 
+/** A date cell of a spreadsheet: like parseJalaliInput, but a time after the date is ignored. */
+export function parseJalaliCell(value: unknown) {
+  return parseJalaliInput(toLatinDigits(value).trim().split(/[\sT]/)[0]);
+}
+
+/** The number of days in a Jalali month. */
+export function jalaliMonthDays(year: number, month: number) {
+  return jalaali.jalaaliMonthLength(year, month);
+}
+
 export const INVALID_DATE_MESSAGE = "تاریخ نامعتبر است. آن را به شکل ۱۴۰۵/۰۹/۰۳ بنویسید یا از تقویم انتخاب کنید.";
 
 export function todayJalali(date = new Date()) {

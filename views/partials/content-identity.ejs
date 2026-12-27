@@ -207,6 +207,8 @@ function openContentDetails(id, editMode = false) {
 
     const item = window.allDepotItems.find(i => i.id == id);
     if (!item) { closeDetailsModal(); return; }
+    // The card as it is shown now: a save sends these values along, so changes made by others meanwhile are noticed.
+    window.__openCard = JSON.parse(JSON.stringify(item));
     // The board list comes without each card's history; it is fetched now and the panel
     // redrawn with it (unless the user already started changing something).
     if (item.history_lazy && !item.history_loading) {
@@ -730,6 +732,30 @@ window.reloadContentSource = async function () {
     }
 };
 
+/** Saves card fields; when someone else changed the same ones since the card was opened, the user decides. */
+async function postCardFields(payload) {
+    const open = window.__openCard && window.__openCard.id == payload.id ? window.__openCard : null;
+    const body = Object.assign({}, payload);
+    if (open) {
+        body.expected = {};
+        Object.keys(payload).forEach(k => { if (k !== 'id' && k !== 'collection_parent_id') body.expected[k] = open[k] === undefined ? null : open[k]; });
+    }
+    const send = async (b) => {
+        const res = await fetch('/api/update_content_details', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+        return res.json();
+    };
+    let result = await send(body);
+    if (result.code === 'conflict') {
+        const show = (v) => Array.isArray(v) ? v.join('، ') : v && typeof v === 'object' ? Object.entries(v).map(([k, n]) => k + ': ' + n).join('، ') : String(v === null || v === undefined || v === '' ? '(خالی)' : v);
+        const now = result.fields.filter(f => !['org_id', 'collection_id'].includes(f.key)).map(f => f.label + ' اکنون: ' + show(f.current).slice(0, 200)).join('\n');
+        const ok = await window.customConfirm(result.message + (now ? '\n' + now : '') + '\nمقدار شما جایگزین شود؟');
+        if (!ok) return { status: 'error', code: 'kept', message: 'ذخیره نشد؛ تغییر همکار شما حفظ شد. متن شما هنوز در فرم است.' };
+        result = await send(Object.assign({}, body, { force: true }));
+    }
+    if (result.status === 'success' && open) Object.keys(payload).forEach(k => { if (k !== 'id') open[k] = payload[k]; });
+    return result;
+}
+
 async function saveAllEditFields(id, closeAfterSave = false) {
     // Only what the user actually changed is sent: a field nobody touched stays as stored.
     const now = window.readEditForm();
@@ -768,12 +794,7 @@ async function saveAllEditFields(id, closeAfterSave = false) {
                 Object.keys(payload.components_count).forEach(n => { if (!(payload.components_count[n] > 0)) delete payload.components_count[n]; });
             } else payload[k] = now[k];
         });
-        const res = await fetch('/api/update_content_details', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(payload)
-        });
-        const result = await res.json();
+        const result = await postCardFields(payload);
         if (result.status === 'success') {
             window.hasUnsavedChanges = false;
             showToast('مشخصات کارت ذخیره شد', 'success');
@@ -862,12 +883,7 @@ async function saveField(id, field, value, okMessage) {
     try {
         const payload = { id };
         payload[field] = value;
-        const res = await fetch('/api/update_content_details', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(payload)
-        });
-        const result = await res.json();
+        const result = await postCardFields(payload);
         if (result.status === 'success') {
             showToast(okMessage || 'ذخیره شد', 'success');
             window.hasUnsavedChanges = false;

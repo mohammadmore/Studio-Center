@@ -1,5 +1,5 @@
 import { colleagues, contents, leaves, settings, shoots } from "../store/state.js";
-import { hasPermission } from "./authUtils.js";
+import { getRoleInfoForUser, hasPermission, isAdmin } from "./authUtils.js";
 import { cardColleagueIds, resolveColleagueIds } from "./contentUtils.js";
 import { addNotification } from "./logger.js";
 import { jalaliDiffDays, normalizeJalaliDate, todayJalali } from "./helpers.js";
@@ -293,4 +293,13 @@ export function remindPendingClientReviews(today = todayJalali(), now = Date.now
     }
   }
   return changed;
+}
+
+/** Tells the managers, and every active colleague whose role names this part of the work (not merely implies it). */
+export function notifyInCharge(perm: string, title: string, text: string, link: string, type: string, targetId: any = null) {
+  addNotification(title, text, "admin", null, link, type, targetId);
+  for (const c of colleagues) {
+    if (c.is_active === 0 || c.is_active === false || isAdmin(c) || !getRoleInfoForUser(c).permissions.includes(perm)) continue;
+    addNotification(title, text, "colleague", c.id, link, type, targetId);
+  }
 }

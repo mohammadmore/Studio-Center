@@ -274,7 +274,7 @@ function applyValues(req: any, card: any, values: any) {
     if (any) { done.push("مسئول مراحل"); addStageOwnersToTeam(card); }
   }
   if (allowed.has("publish_date")) {
-    const d = normalizeJalaliDate(values.publish_date);
+    const d = parseJalaliInput(values.publish_date).value;
     const t = /^\d{1,2}:\d{2}$/.test(str(values.publish_time)) ? str(values.publish_time) : "";
     if (d) card.publish_date = d;
     if (t) card.publish_time = t;

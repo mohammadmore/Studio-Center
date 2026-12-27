@@ -1,4 +1,4 @@
-import { batch_operations, collections, colleagues, contents, recycle_bin, time_entries } from "../store/state.js";
+import { batch_operations, collections, colleagues, contents, contentTemplates, organizations, recycle_bin, requests, templateSuggestions, time_entries } from "../store/state.js";
 
 /**
  * Renaming a production stage in basic settings renames it everywhere it is stored, so old
@@ -59,6 +59,60 @@ export function renameStageEverywhere(oldName: string, newName: string) {
       item.data.defaults.stages = renameList(item.data.defaults.stages);
       renameKeys(item.data.defaults.stage_owners);
     }
+  }
+  for (const op of batch_operations) {
+    for (const list of [op?.previous_states, op?.redo_states]) (Array.isArray(list) ? list : []).forEach(renameCard);
+    for (const change of Array.isArray(op?.changes) ? op.changes : []) {
+      renameCard(change.before);
+      renameCard(change.after);
+    }
+  }
+  return cards;
+}
+
+/**
+ * Renaming a content type: cards, their component counts, brief requests, templates, collection
+ * defaults and contract quotas follow, so prices and quotas are still found. Issued invoices
+ * keep the wording they were sent with.
+ */
+export function renameContentTypeEverywhere(oldName: string, newName: string) {
+  const from = String(oldName || "").trim();
+  const to = String(newName || "").trim();
+  if (!from || !to || from === to) return 0;
+  const isOld = (s: unknown) => typeof s === "string" && s.trim() === from;
+  const renameField = (obj: any, field: string) => {
+    if (!obj || !isOld(obj[field])) return false;
+    obj[field] = to;
+    return true;
+  };
+  const renameCard = (card: any) => {
+    if (!card || typeof card !== "object") return false;
+    let changed = renameField(card, "content_type");
+    const counts = card.components_count;
+    const key = counts && typeof counts === "object" ? Object.keys(counts).find(isOld) : undefined;
+    if (key !== undefined) {
+      const n = (Number(counts[to]) || 0) + (Number(counts[key]) || 0);
+      delete counts[key];
+      counts[to] = n;
+      changed = true;
+    }
+    return changed;
+  };
+  const renameTemplate = (t: any) => (Array.isArray(t?.items) ? t.items : []).forEach((i: any) => renameField(i, "type"));
+  const renameContract = (o: any) => (Array.isArray(o?.contract?.quotas) ? o.contract.quotas : []).forEach((q: any) => renameField(q, "content_type"));
+  let cards = 0;
+  for (const card of contents) if (renameCard(card)) cards++;
+  requests.forEach((r) => renameField(r, "content_type"));
+  templateSuggestions.forEach((s) => renameField(s, "content_type"));
+  contentTemplates.forEach(renameTemplate);
+  collections.forEach((c) => renameField(c?.defaults, "content_type"));
+  organizations.forEach(renameContract);
+  for (const item of recycle_bin) {
+    if (item?.table === "contents") renameCard(item.data);
+    if (item?.table === "contentTemplates") renameTemplate(item.data);
+    if (item?.table === "organizations") renameContract(item.data);
+    if (item?.table === "collections") renameField(item.data?.defaults, "content_type");
+    (Array.isArray(item?.related_contents) ? item.related_contents : []).forEach(renameCard);
   }
   for (const op of batch_operations) {
     for (const list of [op?.previous_states, op?.redo_states]) (Array.isArray(list) ? list : []).forEach(renameCard);

@@ -4,7 +4,7 @@ import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
 import { addNotification } from "../../utils/logger.js";
-import { nextId, normalizeJalaliDate, safeColor, safeUrl, toInt } from "../../utils/helpers.js";
+import { nextId, normalizeJalaliDate, parseJalaliInput, safeColor, safeUrl, toInt } from "../../utils/helpers.js";
 import { colleagueName, leaveOn } from "../../utils/workflowUtils.js";
 
 /** Shoot planning with crew and equipment booking, brand kits and caption snippets. */
@@ -112,7 +112,7 @@ subRouter.post("/shoots", checkPermission("shoots"), (req: any, res) => {
   }
   if (action !== "save") return fail(res, 400, "عملیات نامعتبر");
   const b = req.body;
-  const date = normalizeJalaliDate(b.date);
+  const date = parseJalaliInput(b.date).value;
   if (!text(b.title)) return fail(res, 400, "عنوان الزامی است");
   if (!date) return fail(res, 400, "تاریخ تصویربرداری الزامی است");
   const existing = b.id ? shoots.find((s) => s.id == b.id) : null;

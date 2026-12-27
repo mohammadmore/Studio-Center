@@ -4,10 +4,11 @@ import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
 import { addNotification, logContentActivity } from "../../utils/logger.js";
-import { jalaliDiffDays, nextId, normalizeJalaliDate, parseAmount, safeUrl, toInt, todayJalali } from "../../utils/helpers.js";
+import { jalaliDiffDays, nextId, normalizeJalaliDate, parseAmount, parseJalaliInput, safeUrl, toInt, todayJalali } from "../../utils/helpers.js";
 import { addStageOwnersToTeam, cardColleagueIds } from "../../utils/contentUtils.js";
 import { emitToStaff } from "../../utils/socket.js";
 import {
+  notifyInCharge,
   assignmentWarnings,
   canSendToClient,
   colleagueName,
@@ -99,7 +100,7 @@ function briefFields(body: any) {
     references: text(body.references),
     content_type: text(body.content_type, 100),
     platforms: Array.isArray(body.platforms) ? body.platforms.map((p: any) => text(p, 100)).filter(Boolean).slice(0, 20) : [],
-    deadline: normalizeJalaliDate(body.deadline),
+    deadline: parseJalaliInput(body.deadline).value,
     notes: text(body.notes),
     attachments: cleanFiles(body.attachments),
   };
@@ -154,11 +155,10 @@ subRouter.post("/requests", (req: any, res) => {
     };
     requests.unshift(r);
     const org = organizations.find((o) => o.id == orgId);
-    addNotification(
+    notifyInCharge(
+      "requests",
       "درخواست محتوای جدید",
       `${org?.org_name || "کارفرما"} درخواست «${r.title}» را ثبت کرد${r.deadline ? ` (مهلت: ${r.deadline})` : ""}.`,
-      "admin",
-      null,
       "/requests",
       "request_new",
       r.id,
@@ -179,7 +179,7 @@ subRouter.post("/requests", (req: any, res) => {
     Object.assign(r, fields, { updated_at: new Date().toISOString() });
     if (client && r.status === "needs_info") {
       r.status = "new";
-      addNotification("درخواست تکمیل شد", `کارفرما درخواست «${r.title}» را تکمیل کرد.`, "admin", null, "/requests", "request_new", r.id);
+      notifyInCharge("requests", "درخواست تکمیل شد", `کارفرما درخواست «${r.title}» را تکمیل کرد.`, "/requests", "request_new", r.id);
     }
     saveDatabase();
     return res.json({ status: "success", message: "درخواست ویرایش شد", data: withRequestInfo(r) });
@@ -191,7 +191,7 @@ subRouter.post("/requests", (req: any, res) => {
     r.messages = r.messages || [];
     r.messages.push({ id: Date.now(), author: who.name, author_type: who.type, text: body, at: new Date().toISOString() });
     if (client) {
-      addNotification("پیام جدید درباره درخواست", `کارفرما درباره «${r.title}» نوشت: ${body}`, "admin", null, "/requests", "request_update", r.id);
+      notifyInCharge("requests", "پیام جدید درباره درخواست", `کارفرما درباره «${r.title}» نوشت: ${body}`, "/requests", "request_update", r.id);
     } else {
       addNotification("پاسخ استودیو به درخواست شما", `درباره «${r.title}»: ${body}`, "client", r.org_id, "/client-requests", "request_update", r.id);
     }
@@ -203,7 +203,7 @@ subRouter.post("/requests", (req: any, res) => {
     if (!client) return fail(res, 400, "عملیات نامعتبر");
     if (!["new", "needs_info"].includes(r.status)) return fail(res, 400, "این درخواست قابل لغو نیست");
     r.status = "cancelled";
-    addNotification("لغو درخواست", `کارفرما درخواست «${r.title}» را لغو کرد.`, "admin", null, "/requests", "request_update", r.id);
+    notifyInCharge("requests", "لغو درخواست", `کارفرما درخواست «${r.title}» را لغو کرد.`, "/requests", "request_update", r.id);
     saveDatabase();
     return res.json({ status: "success", message: "درخواست لغو شد" });
   }
@@ -301,7 +301,7 @@ subRouter.post("/update_stage_plan", (req: any, res) => {
     if (!entry) continue;
     const ownerId = toInt(entry.owner_id);
     const owner = ownerId ? colleagues.find((c) => c.id == ownerId) : null;
-    const due = normalizeJalaliDate(entry.due_date);
+    const due = parseJalaliInput(entry.due_date).value;
     const previous = plan[stage] || {};
     plan[stage] = {
       ...previous,
@@ -404,11 +404,10 @@ subRouter.post("/review_versions", (req: any, res) => {
     card.review_versions.push(v);
     if (v.internal.status === "pending") {
       card.status = "review";
-      addNotification(
+      notifyInCharge(
+        "approve_content",
         "درخواست تایید داخلی",
         `نسخه ${v.v.toLocaleString("fa-IR")} محتوای "${card.title}" منتظر تایید داخلی است.`,
-        "admin",
-        null,
         "/depot",
         "internal_review",
         card.id,
@@ -535,7 +534,9 @@ export function sendToClientGaps(card: any) {
  * One click from the board: checks each card is complete, then sends it (its latest
  * version, if it has one) to the brand. Cards with gaps are reported, not sent, unless forced.
  */
-subRouter.post("/send_to_client", checkPermission(["depot", "my-projects", "calendar"]), (req: any, res) => {
+subRouter.post("/send_to_client", (req: any, res) => {
+  // Any colleague may use it; which cards they may send is checked for each one below.
+  if (isClient(req)) return fail(res, 403, "عدم دسترسی");
   const ids = Array.isArray(req.body.ids) ? req.body.ids.slice(0, 200) : [req.body.id];
   const force = req.body.force === true;
   const sent: any[] = [];

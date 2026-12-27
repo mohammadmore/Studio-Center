@@ -15,6 +15,7 @@ import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js
 import { getRoleInfoForUser, hasPermission, isAdmin } from "../../utils/authUtils.js";
 import { addAuditLog, addNotification } from "../../utils/logger.js";
 import { nextId, toInt } from "../../utils/helpers.js";
+import { notifyInCharge } from "../../utils/workflowUtils.js";
 import { findOrgByRef, moveToRecycleBin, recordBulkAdd } from "../../utils/contentUtils.js";
 
 const subRouter = express.Router();
@@ -275,11 +276,10 @@ subRouter.post(
           "اسفند",
         ];
         const mName = monthNames[month] || month;
-        addNotification(
+        notifyInCharge(
+          "smart-events",
           "تایید تقویم مناسبت‌ها",
           `نماینده ${org ? org.org_name : ""} مناسبت‌های ${mName}ماه ${year} را تایید کرد.`,
-          "admin",
-          null,
           "/smart-events",
           "client_events",
           numericOrgId,
@@ -404,6 +404,61 @@ subRouter.post(
   },
 );
 
+/** The days (Jalali month and day) an event of the bank falls on in a Jalali year, whichever calendar it follows. */
+function eventDates(e: any, y: number) {
+  let baseYear = parseInt(e.base_year);
+  if (!baseYear || isNaN(baseYear)) {
+    baseYear = 1403;
+  }
+  const occurrences: { jMonth: number; jDate: number }[] = [];
+  if (e.calendar_type === "shamsi" || !e.calendar_type) {
+    occurrences.push({ jMonth: Number(e.shamsi_month), jDate: Number(e.shamsi_day) });
+  } else if (e.calendar_type === "miladi") {
+    const baseGreg = jalaali.toGregorian(
+      baseYear,
+      e.shamsi_month,
+      e.shamsi_day,
+    );
+    const gMonth = baseGreg.gm;
+    const gDate = baseGreg.gd;
+    const gYear1 = y + 621;
+    const gYear2 = y + 622;
+    const j1 = jalaali.toJalaali(gYear1, gMonth, gDate);
+    if (j1.jy === y) occurrences.push({ jMonth: j1.jm, jDate: j1.jd });
+    const j2 = jalaali.toJalaali(gYear2, gMonth, gDate);
+    if (j2.jy === y) occurrences.push({ jMonth: j2.jm, jDate: j2.jd });
+  } else if (e.calendar_type === "ghamari") {
+    const baseGreg = jalaali.toGregorian(
+      baseYear,
+      e.shamsi_month,
+      e.shamsi_day,
+    );
+    const mBase = momentHijri([baseGreg.gy, baseGreg.gm - 1, baseGreg.gd]);
+    const iMonth = mBase.iMonth();
+    const iDate = mBase.iDate();
+    const baseIYear = mBase.iYear();
+    const diffY = y - baseYear;
+    const approxIYear = baseIYear + diffY;
+    for (let testY = approxIYear - 2; testY <= approxIYear + 2; testY++) {
+      const mTest = momentHijri(
+        `${testY}/${iMonth + 1}/${iDate}`,
+        "iYYYY/iM/iD",
+      );
+      if (mTest.isValid()) {
+        const jDate = jalaali.toJalaali(
+          mTest.year(),
+          mTest.month() + 1,
+          mTest.date(),
+        );
+        if (jDate.jy === y) {
+          occurrences.push({ jMonth: jDate.jm, jDate: jDate.jd });
+        }
+      }
+    }
+  }
+  return occurrences;
+}
+
 subRouter.get("/get_smart_events_monthly", (req: any, res) => {
   if (!isClient(req) && !hasPermission(req.user, ["calendar", "smart-events", "organizations"])) {
     return res.status(403).json({ status: "error", message: "عدم دسترسی" });
@@ -435,56 +490,7 @@ subRouter.get("/get_smart_events_monthly", (req: any, res) => {
   });
   const events: any[] = [];
   rawEvents.forEach((e) => {
-    let baseYear = parseInt(e.base_year);
-    if (!baseYear || isNaN(baseYear)) {
-      baseYear = 1403;
-    }
-    let occurrences = [];
-    if (e.calendar_type === "shamsi" || !e.calendar_type) {
-      occurrences.push({ jMonth: e.shamsi_month, jDate: e.shamsi_day });
-    } else if (e.calendar_type === "miladi") {
-      const baseGreg = jalaali.toGregorian(
-        baseYear,
-        e.shamsi_month,
-        e.shamsi_day,
-      );
-      const gMonth = baseGreg.gm;
-      const gDate = baseGreg.gd;
-      const gYear1 = y + 621;
-      const gYear2 = y + 622;
-      const j1 = jalaali.toJalaali(gYear1, gMonth, gDate);
-      if (j1.jy === y) occurrences.push({ jMonth: j1.jm, jDate: j1.jd });
-      const j2 = jalaali.toJalaali(gYear2, gMonth, gDate);
-      if (j2.jy === y) occurrences.push({ jMonth: j2.jm, jDate: j2.jd });
-    } else if (e.calendar_type === "ghamari") {
-      const baseGreg = jalaali.toGregorian(
-        baseYear,
-        e.shamsi_month,
-        e.shamsi_day,
-      );
-      const mBase = momentHijri([baseGreg.gy, baseGreg.gm - 1, baseGreg.gd]);
-      const iMonth = mBase.iMonth();
-      const iDate = mBase.iDate();
-      const baseIYear = mBase.iYear();
-      const diffY = y - baseYear;
-      const approxIYear = baseIYear + diffY;
-      for (let testY = approxIYear - 2; testY <= approxIYear + 2; testY++) {
-        const mTest = momentHijri(
-          `${testY}/${iMonth + 1}/${iDate}`,
-          "iYYYY/iM/iD",
-        );
-        if (mTest.isValid()) {
-          const jDate = jalaali.toJalaali(
-            mTest.year(),
-            mTest.month() + 1,
-            mTest.date(),
-          );
-          if (jDate.jy === y) {
-            occurrences.push({ jMonth: jDate.jm, jDate: jDate.jd });
-          }
-        }
-      }
-    }
+    const occurrences = eventDates(e, y);
     occurrences.forEach((occ) => {
       if (occ.jMonth === m) {
         let org_logo = null;
@@ -594,17 +600,9 @@ subRouter.get("/get_events", checkPermission(["calendar", "depot"]), (req, res) 
   const special_holidays: number[] = [];
   const m = parseInt(month as string);
   smartEventsBank
-    .filter((e) => e.is_holiday === 1)
+    .filter((e) => e.is_holiday == 1 && !e.org_id)
     .forEach((e) => {
-      if (e.calendar_type === "shamsi") {
-        const evMonth = parseInt(e.shamsi_month || "0");
-        const evDay = parseInt(e.shamsi_day || "0");
-        if (evMonth === m && evDay) special_holidays.push(evDay);
-      } else if (
-        e.calendar_type === "ghamari" ||
-        e.calendar_type === "miladi"
-      ) {
-      }
+      for (const d of eventDates(e, parseInt(year as string))) if (d.jMonth === m && d.jDate) special_holidays.push(d.jDate);
     });
   res.json({
     status: "success",

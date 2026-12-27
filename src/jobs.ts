@@ -1,3 +1,4 @@
+import { syncLeaveHandovers } from "./utils/leaveHandover.js";
 import { archiveOldHistory } from "./utils/archive.js";
 import { colleagues, invoices, leaves, notifications } from "./store/state.js";
 import { saveDatabase, withStorageLock } from "./store/db.js";
@@ -77,7 +78,7 @@ export function notifyOverdueInvoices(today = todayJalali()) {
 
 /** Marks colleagues "on_leave" while an approved leave is running and "active" again afterwards. */
 export function syncLeaveStatuses(today = todayJalali()) {
-  let changed = false;
+  let changed = syncLeaveHandovers(today);
   for (const colleague of colleagues) {
     if (colleague.is_active === 0) continue;
     if (colleague.status && colleague.status !== "active" && colleague.status !== "on_leave") continue;

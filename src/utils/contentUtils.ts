@@ -1,6 +1,7 @@
 import { archiveBatchOperations, BATCH_KEEP_MAX } from "./archive.js";
 import {
   batch_operations,
+  clientSelections,
   colleagues,
   collections,
   contentTemplates,
@@ -10,8 +11,12 @@ import {
   mediaAssets,
   organizations,
   recycle_bin,
+  requests,
   roles,
   smartEventsBank,
+  snippets,
+  templateSuggestions,
+  tokens,
 } from "../store/state.js";
 import { nextId } from "./helpers.js";
 import { renumberDeletedOrg } from "./ids.js";
@@ -141,6 +146,20 @@ export function moveToRecycleBin(table: string, data: any, title: string, user: 
   return id;
 }
 
+/** What belongs to a brand alone and goes into the bin with it. */
+const ORG_TABLES: Record<string, any[]> = { collections, requests, tokens, clientSelections, templateSuggestions, smartEventsBank, snippets };
+
+export function takeOrgRows(orgId: any) {
+  const out: Record<string, any[]> = {};
+  for (const [name, rows] of Object.entries(ORG_TABLES)) {
+    const mine = rows.filter((r) => r?.org_id == orgId);
+    if (!mine.length) continue;
+    out[name] = mine;
+    for (let i = rows.length - 1; i >= 0; i--) if (rows[i]?.org_id == orgId) rows.splice(i, 1);
+  }
+  return out;
+}
+
 const hasId = (rows: any[], id: unknown) => rows.some((x) => x.id == id);
 
 /**
@@ -158,7 +177,20 @@ export function restoreBinItem(binItem: any) {
     else binItem.data = { ...binItem.data, id: nextId(target) };
   }
   const newId = binItem.data.id;
+  if (binItem.table === "organizations" && binItem.data.username) {
+    // The username may have been given to someone else since; two accounts must not share one.
+    const wanted = String(binItem.data.username).trim().toLowerCase();
+    const taken = [...organizations, ...colleagues].some((x) => String(x.username || "").trim().toLowerCase() === wanted);
+    if (taken) {
+      binItem.freed_username = binItem.data.username;
+      binItem.data = { ...binItem.data, username: "" };
+    }
+  }
   target.unshift(binItem.data);
+  for (const [name, rows] of Object.entries(binItem.related_rows || {})) {
+    const table = ORG_TABLES[name];
+    if (table) for (const row of rows as any[]) table.push(hasId(table, row.id) ? { ...row, id: nextId(table) } : row);
+  }
 
   // Deleting a collection also removed its sub-collections; bring them back too.
   const colIds = new Map<unknown, unknown>();
@@ -211,6 +243,7 @@ export function reDeleteBinItem(binItem: any) {
     const ids = new Set(binItem.related_collections.map((c: any) => c.id));
     binItem.related_collections = takeOut(collections, (c) => ids.has(c.id));
   }
+  if (binItem.table === "organizations") binItem.related_rows = takeOrgRows(binItem.data.id);
   if (binItem.related_contents) {
     const ids = new Set(binItem.related_contents.map((c: any) => c.id));
     // Cards added to a brand after it was restored go with it as well.

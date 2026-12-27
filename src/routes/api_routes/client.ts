@@ -229,6 +229,9 @@ subRouter.post("/client_review_undo", (req: any, res) => {
   delete item.client_review_undo;
   logContentActivity(item, req, "تصمیم کارفرما را برگرداند");
   addNotification("تصمیم کارفرما برگشت", `تصمیم قبلی درباره محتوای "${item.title}" پس گرفته شد؛ محتوا دوباره منتظر بررسی است.`, "admin", null, "/depot", "review_result", item.id);
+  for (const colleagueId of cardColleagueIds(item)) {
+    addNotification("تصمیم کارفرما برگشت", `تصمیم قبلی درباره محتوای "${item.title}" پس گرفته شد؛ محتوا دوباره منتظر بررسی است.`, "colleague", colleagueId, "/my-projects", "review_result", item.id);
+  }
   saveDatabase();
   res.json({ status: "success", message: "تصمیم برگردانده شد" });
 });
