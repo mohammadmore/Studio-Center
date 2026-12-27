@@ -232,6 +232,9 @@ html, body { overflow-x: clip; }
 @media (max-width: 700px) {
   :root { --glass-blur-1: blur(12px); --glass-blur-2: blur(8px); --glass-blur-3: blur(14px); }
   .main-content > .page-header-container.is-stuck { padding: 6px 12px 6px 64px; }
+  /* Room for the round menu button beside the title. */
+  .main-content > .page-header-container:not(.is-stuck) > div:first-child { padding-inline: 48px; box-sizing: border-box; }
+  .page-title { font-size: 1.2rem !important; }
 }
 
 /* ───────── 3. Reduce transparency ───────── */

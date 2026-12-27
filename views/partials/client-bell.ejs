@@ -87,3 +87,10 @@ var notifLoaded = false;
     });
 
 </script>
+<style>
+    /* On a phone the list hangs under the header across the screen, not off its edge. */
+    @media (max-width: 768px) {
+        #notif-dropdown { position: fixed !important; top: 125px !important; left: 15px !important; right: 15px !important; width: auto !important; max-width: none !important; z-index: 1000; }
+    }
+    #notif-dropdown button { width: auto !important; height: auto !important; white-space: nowrap; }
+</style>
