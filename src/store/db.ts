@@ -13,6 +13,7 @@ import {
   invoices,
   mediaAssets,
   organizations,
+  recycle_bin,
   roles,
   settings,
   snapshotState,
@@ -125,8 +126,21 @@ function normalizeLoadedData() {
 const INTEGRATION_SECRET_FIELDS = ["api_key", "pass", "bot_token"];
 
 /** Encrypts plain-text credentials inside a database object (live state or a backup copy). */
-function encryptSecretsIn(cfgList: any[], tokenList: any[]) {
+function encryptSecretsIn(data: any) {
   let changed = false;
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  const cfgList = list(data.integrations);
+  const tokenList = [...list(data.tokens), ...list(data.recycle_bin).flatMap((b) => list(b?.related_rows?.tokens))];
+  // The keys of two-step login: whoever reads them can make the codes.
+  const accounts = [...list(data.colleagues), ...list(data.organizations), ...list(data.recycle_bin).filter((b) => b?.table === "organizations").map((b) => b.data)];
+  for (const a of accounts) {
+    for (const f of ["totp_secret", "totp_pending"]) {
+      if (a && typeof a[f] === "string" && a[f] && !isEncrypted(a[f])) {
+        a[f] = encryptSecret(a[f]);
+        changed = true;
+      }
+    }
+  }
   const cfg = Array.isArray(cfgList) ? cfgList[0] : null;
   if (cfg && typeof cfg === "object") {
     for (const ch of ["sms", "email", "telegram", "bale"]) {
@@ -140,7 +154,7 @@ function encryptSecretsIn(cfgList: any[], tokenList: any[]) {
       }
     }
   }
-  for (const t of Array.isArray(tokenList) ? tokenList : []) {
+  for (const t of tokenList) {
     if (t && typeof t.access_token === "string" && t.access_token && !isEncrypted(t.access_token)) {
       t.access_token = encryptSecret(t.access_token);
       changed = true;
@@ -151,7 +165,7 @@ function encryptSecretsIn(cfgList: any[], tokenList: any[]) {
 
 /** Credentials saved by older versions in plain text are encrypted on startup. Returns true if any changed. */
 function encryptStoredSecrets() {
-  return encryptSecretsIn(integrations, tokens);
+  return encryptSecretsIn({ integrations, tokens, colleagues, organizations, recycle_bin });
 }
 
 /**
@@ -170,7 +184,7 @@ async function encryptSecretsInRollingCopies() {
     const file = path.join(dir, name);
     try {
       const data = JSON.parse(await fs.promises.readFile(file, "utf8"));
-      if (encryptSecretsIn(data.integrations, data.tokens)) {
+      if (encryptSecretsIn(data)) {
         const tmp = file + ".tmp";
         await fs.promises.writeFile(tmp, JSON.stringify(data), { mode: 0o600 });
         await fs.promises.rename(tmp, file);
@@ -236,6 +250,8 @@ function applyEmergencyAdminReset() {
   account.passwordHash = bcrypt.hashSync(newPassword, 10);
   account.is_active = 1;
   account.status = "active";
+  // The way back in for someone locked out: a lost phone must not keep the door closed.
+  for (const k of ["totp_enabled", "totp_secret", "totp_backup", "totp_last_step", "totp_pending"]) delete account[k];
   settings.admin_reset_applied = marker;
   console.warn("=".repeat(60));
   console.warn(`The password of "${account.username}" was reset from RESET_ADMIN_PASSWORD.`);

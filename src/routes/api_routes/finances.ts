@@ -6,6 +6,7 @@ import { checkPermission, clientOrgId } from "../../middleware/auth.js";
 import { hasPermission, stripSecrets } from "../../utils/authUtils.js";
 import { moveToRecycleBin } from "../../utils/contentUtils.js";
 import { addNotification } from "../../utils/logger.js";
+import { bankAccounts } from "./settings.js";
 import { nextId, normalizeJalaliDate, parseAmount, parseJalaliInput, todayJalali } from "../../utils/helpers.js";
 
 export function priceOf(type: string) {
@@ -669,6 +670,8 @@ subRouter.get("/invoice_print_data", (req: any, res) => {
       bank_account_id: src.bank_account_id || "",
       version: inv.version || 1,
     },
+    // The account to pay into: the one chosen for this invoice, else the default.
+    bank_accounts: user.role_id === "client" ? bankAccounts().filter((a: any, _i: number, all: any[]) => a === (all.find((x) => x.id === src.bank_account_id) || all.find((x) => x.is_default) || all[0])) : bankAccounts(),
     organization: org
       ? { id: org.id, org_name: org.org_name, contact_name: org.contact_name || "", phone: org.phone_number || "", logo_url: org.logo_url || "", color: org.color || "" }
       : null,

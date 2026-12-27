@@ -1,3 +1,4 @@
+import { decryptSecret } from "./secrets.js";
 import crypto from "crypto";
 
 /** Time-based one-time codes (RFC 6238), as shown by Google Authenticator and similar apps. */
@@ -109,7 +110,7 @@ export function consumeBackupCode(account: any, code: unknown) {
 /** One check for the login and for turning protection off: an app code or a recovery code. */
 export function checkSecondFactor(account: any, code: unknown) {
   if (!account?.totp_enabled) return true;
-  const step = verifyTotp(account.totp_secret, code, Number(account.totp_last_step ?? -1));
+  const step = verifyTotp(decryptSecret(account.totp_secret), code, Number(account.totp_last_step ?? -1));
   if (step !== null) {
     account.totp_last_step = step;
     return true;

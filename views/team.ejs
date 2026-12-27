@@ -618,11 +618,18 @@
 
 
             try {
-                const res = await fetch('/api/manage_users', {
+                const send = () => fetch('/api/manage_users', {
                     method: 'POST', headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify(payload)
-                });
-                const data = await res.json();
+                }).then(r => r.json());
+                let data = await send();
+                // Changing your own password: the current one is asked.
+                if (data.code === 'current_password') {
+                    const current = await window.wfPrompt('تغییر رمز خودتان', { label: 'رمز فعلی', required: true, ltr: true, password: true });
+                    if (!current) return;
+                    payload.current_password = current;
+                    data = await send();
+                }
                 
                 if (data.status === 'success') {
                     closeModal();

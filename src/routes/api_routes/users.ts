@@ -14,6 +14,12 @@ const ADMIN_ROLE_ID = 1;
 /** The account created at install; it cannot be deleted. */
 const SYSTEM_ACCOUNT_ID = 1;
 const DEFAULT_ROLE_ID = 3;
+
+/** The role of someone added without one: the usual default, else the first ordinary role; 0 (no access) if there is none. */
+function defaultRoleId() {
+  const ordinary = roles.filter((r) => !roleGrantsAdmin(r.id));
+  return (ordinary.find((r) => r.id == DEFAULT_ROLE_ID) || ordinary[0])?.id ?? 0;
+}
 // Empty: the pages draw an initials avatar when a colleague has no picture.
 const DEFAULT_AVATAR = "";
 
@@ -35,6 +41,11 @@ function roleGrantsAdmin(roleId: any) {
   if (roleId == ADMIN_ROLE_ID) return true;
   const role = roles.find((r) => r.id == roleId);
   return Array.isArray(role?.permissions) && role.permissions.includes("admin");
+}
+
+function passwordMatchesSync(account: any, typed: unknown) {
+  if (typeof typed !== "string" || !typed) return false;
+  return [...new Set([normalizePasswordInput(typed), typed.trim()])].some((p) => bcrypt.compareSync(p, account.passwordHash));
 }
 
 function withRoleName(c: any) {
@@ -83,7 +94,8 @@ function createColleague(req: any, res: any) {
     const problem = passwordProblem(password, username) || passwordConfirmProblem(body);
     if (problem) return fail(res, 400, problem);
   }
-  const roleId = toInt(body.role_id) ?? DEFAULT_ROLE_ID;
+  const roleId = toInt(body.role_id) ?? defaultRoleId();
+  if (roleId && !roles.some((r) => r.id == roleId)) return fail(res, 400, "نقش انتخاب‌شده وجود ندارد.");
   if (roleGrantsAdmin(roleId) && !isAdmin(req.user)) {
     return fail(res, 403, "فقط مدیر کل می‌تواند نقش مدیریتی اختصاص دهد.");
   }
@@ -123,7 +135,15 @@ subRouter.post("/manage_roles", checkPermission("manage_roles"), (req: any, res)
   if (perms?.includes("admin") && !isAdmin(req.user)) {
     return fail(res, 403, "فقط مدیر کل می‌تواند دسترسی کامل اعطا کند.");
   }
+  // Someone who manages roles cannot hand out (or give themselves) access they do not have.
+  const beyondOwn = (current: unknown) => {
+    if (isAdmin(req.user) || !perms) return false;
+    const had = Array.isArray(current) ? current : [];
+    return perms.some((p) => !had.includes(p) && !hasPermission(req.user, p));
+  };
+  const BEYOND_OWN = "فقط دسترسی‌هایی را می‌توانید بدهید که خودتان دارید.";
   if (action === "add") {
+    if (beyondOwn([])) return fail(res, 403, BEYOND_OWN);
     if (!name || typeof name !== "string") return fail(res, 400, "نام نقش الزامی است");
     roles.push({
       id: nextId(roles),
@@ -143,6 +163,10 @@ subRouter.post("/manage_roles", checkPermission("manage_roles"), (req: any, res)
     if (roleGrantsAdmin(role.id) && !isAdmin(req.user)) {
       return fail(res, 403, "فقط مدیر کل می‌تواند این نقش را ویرایش کند.");
     }
+    if (!isAdmin(req.user) && perms && getRoleInfoForUser(req.user).role_id == role.id) {
+      return fail(res, 403, "دسترسی‌های نقش خودتان را فقط مدیر کل می‌تواند تغییر دهد.");
+    }
+    if (beyondOwn(role.permissions)) return fail(res, 403, BEYOND_OWN);
     if (name) role.name = String(name).trim();
     if (perms) role.permissions = perms;
     if (req.body.icon !== undefined) role.icon = sanitizeIcon(req.body.icon);
@@ -160,11 +184,11 @@ subRouter.post("/manage_roles", checkPermission("manage_roles"), (req: any, res)
     }
     const role = roles[idx];
     roles.splice(idx, 1);
-    const fallback = roles.find((r) => r.id == DEFAULT_ROLE_ID && !roleGrantsAdmin(r.id));
+    const fallback = defaultRoleId();
     const moved: number[] = [];
     colleagues.forEach((c) => {
       if (c.role_id == id) {
-        c.role_id = fallback ? fallback.id : 0;
+        c.role_id = fallback;
         moved.push(c.id);
       }
     });
@@ -248,10 +272,15 @@ subRouter.post("/manage_users", checkPermission("add-user"), (req: any, res) => 
     if (password) {
       const problem = passwordProblem(pw, newUsername) || passwordConfirmProblem(req.body);
       if (problem) return fail(res, 400, problem);
+      // Your own password is only changed by someone who knows it (not whoever finds this browser open).
+      if (req.user.id == target.id && target.passwordHash && !passwordMatchesSync(target, req.body.current_password)) {
+        return res.status(400).json({ status: "error", code: "current_password", message: "رمز فعلی خودتان را درست وارد کنید." });
+      }
     }
     const newRole = role_id !== undefined && role_id !== "" ? toInt(role_id) : null;
     if (newRole !== null && newRole != target.role_id) {
       if (req.user.id == target.id) return fail(res, 400, "شما نمی‌توانید نقش خود را تغییر دهید");
+      if (newRole && !roles.some((r) => r.id == newRole)) return fail(res, 400, "نقش انتخاب‌شده وجود ندارد.");
       if (roleGrantsAdmin(newRole) && !actorIsAdmin) {
         return fail(res, 403, "فقط مدیر کل می‌تواند نقش مدیریتی اختصاص دهد.");
       }

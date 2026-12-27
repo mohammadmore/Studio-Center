@@ -2,12 +2,12 @@ import express from "express";
 import { decryptSecret, encryptSecret } from "../../utils/secrets.js";
 import { backupHealth, backupPath, createBackup, listBackups, mirrorUploads, readBackup } from "../../utils/backups.js";
 import { applyBackup } from "../../utils/ids.js";
-import { isAdmin } from "../../utils/authUtils.js";
+import { hasPermission, isAdmin } from "../../utils/authUtils.js";
 import { addAuditLog } from "../../utils/logger.js";
 import { colleagues, contents, organizations, roles, settings, tokens } from "../../store/state.js";
 import { getIntegrationConfig } from "../../utils/notifiers.js";
 import { getBlobStore, saveDatabase } from "../../store/db.js";
-import { checkPermission, isClient } from "../../middleware/auth.js";
+import { checkPermission, isClient, withoutPrices } from "../../middleware/auth.js";
 import { nextId, parseAmount, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
 import { extensionOf, FONT_EXTENSIONS, isSafeFileName, randomFileName } from "../../utils/files.js";
 import { renameContentTypeEverywhere, renameStageEverywhere } from "../../utils/stageRename.js";
@@ -37,10 +37,13 @@ function maskToken(token: unknown) {
   return value.length <= 8 ? "••••" : `${value.slice(0, 4)}••••${value.slice(-4)}`;
 }
 
+const PRICE_PERMS = ["settings", "finance", "invoice", "contracts"];
+
 const subRouter = express.Router();
 
 subRouter.get("/manage_settings", (req, res) => {
   const activeSettings: Record<string, any> = {};
+  const showPrices = !isClient(req) && hasPermission((req as any).user, PRICE_PERMS);
   for (const key of Object.keys(settings)) {
     // Internal bookkeeping never leaves the server.
     if (key === "admin_reset_applied" || key === "invoice_send_rule") continue;
@@ -56,6 +59,8 @@ subRouter.get("/manage_settings", (req, res) => {
       activeSettings[key] = settings[key];
     }
   }
+  if (!showPrices && Array.isArray(activeSettings.content_type)) activeSettings.content_type = withoutPrices(activeSettings.content_type);
+  if (activeSettings.studio_info) activeSettings.studio_info = publicStudioInfo(req);
   res.json({ status: "success", data: activeSettings });
 });
 
@@ -468,8 +473,15 @@ function cleanBankAccounts(list: unknown) {
   return out;
 }
 
+/** Bank accounts are for those who issue or manage invoices; a client sees one on the invoice itself. */
+function publicStudioInfo(req: any) {
+  const { bank_accounts, shaba, card_number, account_holder, ...rest } = settings.studio_info || {};
+  if (isClient(req) || !hasPermission(req.user, ["invoice", "finance", "settings"])) return rest;
+  return { ...rest, shaba, card_number, account_holder, bank_accounts: bankAccounts() };
+}
+
 subRouter.get("/get_studio_info", (req, res) => {
-  res.json({ status: "success", data: { ...(settings.studio_info || {}), bank_accounts: bankAccounts() } });
+  res.json({ status: "success", data: publicStudioInfo(req) });
 });
 
 subRouter.post(

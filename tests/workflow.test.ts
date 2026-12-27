@@ -895,7 +895,7 @@ describe("passwords and keyboard layouts", () => {
   it("changing your own password keeps you signed in", async () => {
     resetLoginLockouts();
     const admin = await login("admin");
-    const r = await admin.post("/api/manage_users").send({ action: "edit", id: 1, password: "Fresh-Admin-77" });
+    const r = await admin.post("/api/manage_users").send({ action: "edit", id: 1, password: "Fresh-Admin-77", current_password: PASSWORD });
     assert.equal(r.body.status, "success", JSON.stringify(r.body));
     assert.equal((await admin.get("/api/get_colleagues")).status, 200, "same browser stays signed in");
     assert.equal((await request(app).post("/api/login").set("X-Forwarded-For", "10.62.0.1").send({ username: "admin", password: "Fresh-Admin-77" })).status, 200);

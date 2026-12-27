@@ -1,4 +1,5 @@
 import { checkSecondFactor, newBackupCodes, newTotpSecret, otpauthUrl, verifyTotp } from "../../utils/totp.js";
+import { decryptSecret, encryptSecret } from "../../utils/secrets.js";
 import QRCode from "qrcode";
 import express from "express";
 import crypto from "crypto";
@@ -11,6 +12,8 @@ import {
   getRoleInfoForUser,
   landingPageFor,
   normalizePasswordInput,
+  passwordConfirmProblem,
+  passwordProblem,
   sessionFingerprint,
   stripSecrets,
 } from "../../utils/authUtils.js";
@@ -363,12 +366,13 @@ subRouter.post("/twofa_setup", async (req: any, res) => {
   const account = ownAccount(req);
   if (!account) return res.status(403).json({ status: "error", message: "دسترسی ندارید" });
   if (account.totp_enabled) return res.status(400).json({ status: "error", message: "ورود دومرحله‌ای از قبل فعال است." });
-  account.totp_pending = newTotpSecret();
+  const secret = newTotpSecret();
+  account.totp_pending = encryptSecret(secret);
   saveDatabase();
   const issuer = settings?.studio_info?.name || "Studio";
-  const url = otpauthUrl(account.totp_pending, account.username || String(account.id), issuer);
+  const url = otpauthUrl(secret, account.username || String(account.id), issuer);
   const qr = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
-  res.json({ status: "success", data: { secret: account.totp_pending, url, qr } });
+  res.json({ status: "success", data: { secret, url, qr } });
 });
 
 /** Step 2: the first code turns it on and returns the one-time recovery codes. */
@@ -376,7 +380,7 @@ subRouter.post("/twofa_enable", (req: any, res) => {
   const account = ownAccount(req);
   if (!account) return res.status(403).json({ status: "error", message: "دسترسی ندارید" });
   if (!account.totp_pending) return res.status(400).json({ status: "error", message: "ابتدا مرحله‌ی اول را شروع کنید." });
-  const step = verifyTotp(account.totp_pending, req.body?.code);
+  const step = verifyTotp(decryptSecret(account.totp_pending), req.body?.code);
   if (step === null) return res.status(400).json({ status: "error", message: "کد درست نیست. ساعت گوشی را هم بررسی کنید و کد تازه را وارد کنید." });
   const backup = newBackupCodes();
   account.totp_secret = account.totp_pending;
@@ -413,6 +417,28 @@ subRouter.post("/twofa_backup_codes", async (req: any, res) => {
   account.totp_backup = backup.hashes;
   saveDatabase();
   res.json({ status: "success", data: { backup_codes: backup.plain } });
+});
+
+/** A person's own password: the current one is asked, and other devices are signed out. */
+subRouter.post("/change_password", async (req: any, res) => {
+  const account = ownAccount(req);
+  if (!account) return res.status(403).json({ status: "error", message: "دسترسی ندارید" });
+  const lockKey = `pw:${req.user.role_id === "client" ? "o" : "c"}${account.id}`;
+  const lock = lockState(lockKey);
+  if (lock.locked) return res.status(429).json({ status: "error", message: lockedMessage(lock.minutes) });
+  if (!(await passwordMatches(account, req.body?.current_password))) {
+    recordFailure(lockKey);
+    return res.status(400).json({ status: "error", message: "رمز فعلی درست نیست." });
+  }
+  const next = normalizePasswordInput(req.body?.password);
+  const problem = passwordProblem(next, account.username) || passwordConfirmProblem(req.body);
+  if (problem) return res.status(400).json({ status: "error", message: problem });
+  failedLogins.delete(lockKey);
+  account.passwordHash = await bcrypt.hash(next, 10);
+  if (req.session?.user) req.session.user = { ...req.session.user, pw: sessionFingerprint(account) };
+  addAuditLog(account.username || account.org_name, "تغییر رمز عبور خود", req.ip);
+  saveDatabase();
+  res.json({ status: "success", message: "رمز عبور عوض شد و دستگاه‌های دیگر خارج شدند" });
 });
 
 /** Signs the account out on every other phone and computer. */

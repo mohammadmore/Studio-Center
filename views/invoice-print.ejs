@@ -560,7 +560,7 @@ html[data-inv-theme="plain"] .sign { border-color: #6b7280; }
     async function load() {
         var res = await fetch(dataUrl(), { cache: "no-store" }).then(function (r) { return r.json(); });
         if (res.status !== "success") throw new Error(res.message || "load");
-        doc = res.data; org = res.organization;
+        doc = res.data; org = res.organization; if (res.bank_accounts) studio.bank_accounts = res.bank_accounts;
         doc.org_id = org && org.id;
         viewing = res.viewing_version || null;
         render();
@@ -576,7 +576,7 @@ html[data-inv-theme="plain"] .sign { border-color: #6b7280; }
             if ($("lhName")) Object.keys(LH).forEach(function (id) { $(id).value = lh[LH[id]] || ($(id).type === "color" ? "#6366f1" : ""); });
             var res = await fetch(dataUrl(), { cache: "no-store" }).then(function (r) { return r.json(); });
             if (res.status !== "success") { $("sheet").innerHTML = '<div class="state">' + esc(res.message || "سند پیدا نشد.") + "</div>"; return; }
-            doc = res.data; org = res.organization; doc.org_id = org && org.id;
+            doc = res.data; org = res.organization; if (res.bank_accounts) studio.bank_accounts = res.bank_accounts; doc.org_id = org && org.id;
             viewing = res.viewing_version || null;
             if (viewing) {
                 var ov = $("oldVersion");

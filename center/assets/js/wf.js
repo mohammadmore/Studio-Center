@@ -98,7 +98,7 @@
       var done = false;
       var field = opts.multiline
         ? '<textarea class="form-control" id="wfPromptInput" rows="4" placeholder="' + window.escapeHtml(opts.placeholder || "") + '">' + window.escapeHtml(opts.value || "") + "</textarea>"
-        : '<input class="form-control' + (opts.ltr ? " ltr" : "") + '" id="wfPromptInput" placeholder="' + window.escapeHtml(opts.placeholder || "") + '" value="' + window.escapeHtml(opts.value || "") + '">';
+        : '<input type="' + (opts.password ? "password" : "text") + '" class="form-control' + (opts.ltr ? " ltr" : "") + '" id="wfPromptInput" placeholder="' + window.escapeHtml(opts.placeholder || "") + '" value="' + window.escapeHtml(opts.value || "") + '">';
       var m = window.wfModal(title,
         (opts.message ? '<p class="muted" style="margin-top:0">' + window.escapeHtml(opts.message) + "</p>" : "") +
         '<label class="wf-label">' + window.escapeHtml(opts.label || "") + field + '</label><div id="wfPromptError" style="color:var(--error-color);font-size:.85rem;min-height:1.2em"></div>' +
@@ -449,6 +449,8 @@
     if (!st) return;
     var s = st.data;
     var m = window.wfModal("امنیت حساب",
+      '<div class="wf-card" style="margin:0 0 12px"><h4 style="margin:0 0 6px">رمز عبور</h4>' +
+      '<div class="wf-actions" style="justify-content:flex-start"><button type="button" class="wf-btn" id="secPass">تغییر رمز عبور</button></div></div>' +
       '<div class="wf-card" style="margin:0 0 12px"><h4 style="margin:0 0 6px">ورود دومرحله‌ای</h4>' +
       (s.totp_enabled
         ? '<p class="muted" style="margin:0 0 10px">فعال است. هنگام ورود، علاوه بر رمز، کد برنامه‌ی تایید هویت خواسته می‌شود. ' + window.fa(s.backup_left) + ' کد بازیابی استفاده‌نشده دارید.</p>' +
@@ -459,6 +461,19 @@
       '<p class="muted" style="margin:0 0 10px">اگر گوشی یا لپ‌تاپی گم شده یا روی کامپیوتر دیگری وارد شده‌اید، همه‌ی آن ورودها باطل می‌شود. همین دستگاه وارد می‌ماند.</p>' +
       '<div class="wf-actions" style="justify-content:flex-start"><button type="button" class="wf-btn danger" id="secOut">خروج از همه‌ی دستگاه‌های دیگر</button></div></div>');
     var q = function (sel) { return m.q(sel); };
+    if (q("#secPass")) q("#secPass").onclick = function () {
+      m.close();
+      var w = window.wfModal("تغییر رمز عبور",
+        '<label class="wf-label">رمز فعلی<input type="password" class="form-control ltr" id="cpOld" autocomplete="current-password"></label>' +
+        '<label class="wf-label">رمز جدید (دست‌کم ۸ نویسه)<input type="password" class="form-control ltr" id="cpNew" autocomplete="new-password"></label>' +
+        '<label class="wf-label">تکرار رمز جدید<input type="password" class="form-control ltr" id="cpNew2" autocomplete="new-password"></label>' +
+        '<p class="muted" style="margin:0 0 10px">پس از تغییر، دستگاه‌های دیگر از حساب خارج می‌شوند.</p>' +
+        '<div class="wf-actions"><button type="button" class="btn-primary" id="cpGo">ذخیره</button></div>');
+      w.q("#cpGo").onclick = async function () {
+        var res = await window.api("/api/change_password", { current_password: w.q("#cpOld").value, password: w.q("#cpNew").value, password_confirm: w.q("#cpNew2").value }, { success: "رمز عبور عوض شد" });
+        if (res) w.close();
+      };
+    };
     if (q("#secOut")) q("#secOut").onclick = async function () {
       if (window.customConfirm && !(await window.customConfirm("همه‌ی ورودهای این حساب روی دستگاه‌های دیگر باطل شود؟"))) return;
       await window.api("/api/logout_everywhere", {}, { success: "انجام شد" });
@@ -499,7 +514,7 @@
       };
     };
     if (q("#secCodes")) q("#secCodes").onclick = async function () {
-      var pw = await window.wfPrompt("کدهای بازیابی جدید", { label: "رمز عبور", message: "کدهای قبلی دیگر کار نمی‌کنند.", required: true, ltr: true });
+      var pw = await window.wfPrompt("کدهای بازیابی جدید", { label: "رمز عبور", message: "کدهای قبلی دیگر کار نمی‌کنند.", required: true, ltr: true, password: true });
       if (!pw) return;
       var res = await window.api("/api/twofa_backup_codes", { password: pw });
       if (res) { m.close(); window.wfShowBackupCodes(res.data.backup_codes, false); }

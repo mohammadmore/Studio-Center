@@ -358,20 +358,15 @@ subRouter.post("/manage_orgs", checkPermission("organizations"), (req: any, res)
     return res.json({ status: "success" });
   }
   if (action === "edit") {
-    if (username !== undefined && String(username).trim() !== (org.username || "")) {
-      const newUsername = String(username).trim();
-      if (newUsername && isUsernameTaken(newUsername, { orgId: org.id })) {
-        return res.status(400).json({ status: "error", message: "این نام کاربری قبلا ثبت شده است." });
-      }
-      org.username = newUsername;
+    // Everything is checked first, so a refused form changes nothing.
+    const newUsername = username === undefined ? org.username || "" : String(username).trim();
+    if (newUsername && newUsername !== (org.username || "") && isUsernameTaken(newUsername, { orgId: org.id })) {
+      return res.status(400).json({ status: "error", message: "این نام کاربری قبلا ثبت شده است." });
     }
-    if (pw) {
-      const pwProblem = passwordProblem(pw, org.username) || passwordConfirmProblem(req.body);
-      if (pwProblem) {
-        return res.status(400).json({ status: "error", message: pwProblem });
-      }
-      org.passwordHash = bcrypt.hashSync(pw, 10);
-    }
+    const pwProblem = pw ? passwordProblem(pw, newUsername) || passwordConfirmProblem(req.body) : null;
+    if (pwProblem) return res.status(400).json({ status: "error", message: pwProblem });
+    if (username !== undefined) org.username = newUsername;
+    if (pw) org.passwordHash = bcrypt.hashSync(pw, 10);
     for (const field of ORG_FIELDS) {
       const value = req.body[field];
       if (value === undefined) continue;

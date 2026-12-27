@@ -57,7 +57,18 @@ export const PREVIEW_PERMS = ["client-portal", "organizations"];
 /** Clients only get the lists used to label content, not studio-internal settings. */
 export function limitSettingsForClient(res: any) {
   const all = res.locals.settings || {};
-  res.locals.settings = Object.fromEntries(Object.entries(all).filter(([, v]) => Array.isArray(v)));
+  res.locals.settings = Object.fromEntries(
+    Object.entries(all).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, withoutPrices(v as any[])]),
+  );
+}
+
+/** A settings list without the studio's prices. */
+export function withoutPrices(list: any[]) {
+  return list.map((i) => {
+    if (!i || typeof i !== "object") return i;
+    const { price, base_price, ...rest } = i;
+    return rest;
+  });
 }
 
 function loginRedirect(req: any, res: any) {
@@ -131,6 +142,7 @@ const CLIENT_API_ROUTES = [
   "/twofa_disable",
   "/twofa_backup_codes",
   "/logout_everywhere",
+  "/change_password",
   "/get_org_report",
   "/get_orgs",
   "/get_collections",

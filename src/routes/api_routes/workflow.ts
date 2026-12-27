@@ -619,7 +619,8 @@ subRouter.get("/review_detail", (req: any, res) => {
     cover_link: card.cover_link,
     video_link: card.video_link,
     brief: card.brief || null,
-    deliverables: card.deliverables || [],
+    // The final files reach the client only once they are handed over.
+    deliverables: isClient(req) && !card.delivered_at ? [] : card.deliverables || [],
     delivered_at: card.delivered_at || null,
     revision_rounds: revisionRounds(card),
     revision_limit: limit,
