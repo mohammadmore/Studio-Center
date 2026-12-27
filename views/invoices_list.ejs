@@ -102,6 +102,7 @@
             if (res) loadInvoices();
         }
 
+        const invById = {};
         async function loadInvoices() {
             try {
                 const res = await fetch('/api/invoices');
@@ -128,6 +129,7 @@
                 
                 (data.data || []).slice().reverse().filter(inv => !docFilter || (inv.doc_type === 'quote' ? 'quote' : 'invoice') === docFilter).forEach(inv => {
                     const isQuote = inv.doc_type === 'quote';
+                    invById[inv.id] = inv;
                     invTypes[inv.id] = isQuote ? 'quote' : 'invoice';
                     const org = orgs.find(o => o.id == inv.org_id);
                     const orgName = org ? org.org_name : 'نامشخص';
@@ -162,6 +164,7 @@
                                 ${isQuote && ['sent', 'accepted'].includes(inv.status) ? `<button onclick="quoteAction('convert_quote', ${inv.id})" class="btn-outline" style="background: var(--card-bg); font-size: 0.85rem; height: 42px; padding: 0 10px; white-space: nowrap;"><i class=ai data-ic=receipt></i> تبدیل به فاکتور</button>` : ''}
                                 ${!isQuote && inv.org_id && inv.status !== 'cancelled' ? `<button onclick="quoteAction('send_invoice', ${inv.id}, ${inv.sent_at ? 'true' : 'false'})" class="btn-outline" style="background: var(--card-bg); font-size: 0.85rem; height: 42px; padding: 0 10px; white-space: nowrap;"><i class=ai data-ic=send></i> ${inv.sent_at ? 'ارسال دوباره' : 'ارسال برای کارفرما'}</button>` : ''}
                                 <a href="invoice-print?id=${inv.id}" class="btn-outline" style="text-decoration: none; background: var(--card-bg); display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; height: 42px; padding: 0 12px; white-space: nowrap; box-sizing: border-box;"><i class=ai data-ic=file-text></i> PDF</a>
+                                ${isQuote ? '' : `<button onclick="openPayments(${inv.id})" class="btn-outline" style="background: var(--card-bg); font-size: 0.85rem; height: 42px; padding: 0 10px; white-space: nowrap;">پرداخت‌ها</button>`}
                                 <button onclick="changeStatus(${inv.id}, ${jsAttr(inv.status)})" class="btn-outline" style="background: var(--card-bg); width: 115px; text-align: center; justify-content: center; font-size: 0.85rem; height: 42px; padding: 0 10px; white-space: nowrap;">تغییر وضعیت</button>
                                 <a href="invoice?id=${inv.id}" class="btn-outline" style="text-decoration: none; width: 115px; text-align: center; justify-content: center; display: inline-flex; align-items: center; font-size: 0.85rem; height: 42px; padding: 0 10px; white-space: nowrap; box-sizing: border-box;">نمایش / ویرایش</a>
                                 <button onclick="deleteInvoice(${inv.id})" class="btn-outline" style="border-color: var(--error-color); color: var(--error-color); background: var(--card-bg); width: 115px; text-align: center; justify-content: center; font-size: 0.85rem; height: 42px; padding: 0 10px; white-space: nowrap;">حذف</button>
@@ -201,6 +204,34 @@
                     showToast(data.message, 'error');
                 }
             } catch(e) { console.error(e); showToast('خطا در ارتباط با سرور', 'error'); }
+        }
+
+        /** Payments of an invoice: who recorded what and when, and a form for a new one. */
+        function openPayments(id) {
+            const inv = invById[id];
+            const cur = inv.currency === 'rial' ? ' ریال' : ' تومان';
+            const left = Math.max(0, (Number(inv.total) || 0) - (Number(inv.paid_amount) || 0));
+            const list = Array.isArray(inv.payments) ? inv.payments : [];
+            const known = list.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+            const older = (Number(inv.paid_amount) || 0) - known;
+            const m = wfModal('پرداخت‌های فاکتور ' + fa(inv.invoice_number), `
+                <p>جمع: <b>${formatFarsiMoney(inv.total)}${cur}</b> | پرداخت‌شده: <b>${formatFarsiMoney(inv.paid_amount || 0)}${cur}</b> | مانده: <b>${formatFarsiMoney(left)}${cur}</b></p>
+                ${older > 0 ? `<p class="muted">${formatFarsiMoney(older)}${cur} پیش از ثبت ریز پرداخت‌ها وارد شده است.</p>` : ''}
+                ${list.length ? `<div class="wf-table-wrap"><table class="wf-table"><thead><tr><th>تاریخ</th><th>مبلغ</th><th>ثبت‌کننده</th><th>توضیح</th><th></th></tr></thead><tbody>${list.map(p => `<tr><td>${escapeHtml(fa(p.date || ''))}</td><td>${p.amount < 0 ? '−' : ''}${formatFarsiMoney(Math.abs(p.amount))}</td><td>${escapeHtml(p.by || '')}</td><td>${escapeHtml(p.note || '')}</td><td><button type="button" class="wf-btn sm danger" data-del="${escapeHtml(p.id)}">حذف</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">هنوز پرداختی ثبت نشده است.</p>'}
+                ${left > 0 && inv.status !== 'cancelled' ? `<div class="wf-grid-2" style="margin-top:12px">
+                    <label class="wf-label">مبلغ (${cur.trim()})<input class="form-control" id="payAmount" inputmode="numeric" value="${formatFarsiMoney(left)}"></label>
+                    <label class="wf-label">تاریخ<input class="form-control" id="payDate" data-jdp placeholder="امروز"></label></div>
+                    <label class="wf-label">توضیح (شماره پیگیری و…)<input class="form-control" id="payNote" maxlength="300"></label>
+                    <div class="wf-actions"><button type="button" class="btn-primary" id="paySave">ثبت پرداخت</button></div>` : ''}`, { wide: true });
+            const again = async () => { m.close(); await loadInvoices(); openPayments(id); };
+            const save = m.q('#paySave');
+            if (save) save.onclick = async () => {
+                if (await api('/api/invoices', { action: 'add_payment', id, amount: m.q('#payAmount').value, date: m.q('#payDate').value, note: m.q('#payNote').value }, { success: 'پرداخت ثبت شد' })) again();
+            };
+            m.el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+                if (!(await window.customConfirm('این پرداخت حذف شود؟'))) return;
+                if (await api('/api/invoices', { action: 'delete_payment', id, payment_id: b.dataset.del }, { success: 'پرداخت حذف شد' })) again();
+            });
         }
 
         function deleteInvoice(id) {

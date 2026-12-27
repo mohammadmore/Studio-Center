@@ -152,6 +152,16 @@ subRouter.post("/contract_invoice", checkPermission(["contracts", "invoice"]), (
   const c = org.contract;
   const items: any[] = [];
   const label = `${year}/${String(month).padStart(2, "0")}`;
+  const kind = req.body.doc_type === "quote" ? "quote" : "invoice";
+  const already = invoices.find((i) => i.org_id == org.id && i.contract_month === label && docType(i) === kind && !["cancelled", "rejected"].includes(i.status));
+  if (already && req.body.force !== true) {
+    return res.status(409).json({
+      status: "error",
+      code: "exists",
+      message: `برای ماه ${label} این برند قبلاً ${kind === "quote" ? "پیش‌فاکتور" : "فاکتور"} شماره ${already.invoice_number.toLocaleString("fa-IR", { useGrouping: false })} ساخته شده است.`,
+      invoice_id: already.id,
+    });
+  }
   if (c.monthly_fee) {
     items.push({ type: `${c.title} — ماه ${label}`, platform: "پکیج", qty: 1, unit_price: c.monthly_fee, row_total: c.monthly_fee });
   }
@@ -165,8 +175,8 @@ subRouter.post("/contract_invoice", checkPermission(["contracts", "invoice"]), (
   }
   if (!items.length) return fail(res, 400, "قلمی برای صدور وجود ندارد");
   const subtotal = items.reduce((s, i) => s + i.row_total, 0);
+  if (subtotal < 0) return fail(res, 400, "مبلغ کسری از مبلغ پکیج بیشتر شده و جمع سند منفی است؛ سند را دستی صادر کنید.");
   const id = nextId(invoices);
-  const kind = req.body.doc_type === "quote" ? "quote" : "invoice";
   const inv = {
     id,
     invoice_number: 1e3 + id,

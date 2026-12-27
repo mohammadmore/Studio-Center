@@ -2,8 +2,9 @@ import { archiveOldHistory } from "./utils/archive.js";
 import { colleagues, invoices, leaves, notifications } from "./store/state.js";
 import { saveDatabase, withStorageLock } from "./store/db.js";
 import { addNotification } from "./utils/logger.js";
-import { normalizeJalaliDate, todayJalali } from "./utils/helpers.js";
+import { jalaliDiffDays, normalizeJalaliDate, parseAmount, todayJalali } from "./utils/helpers.js";
 import { checkStageDeadlines, remindPendingClientReviews } from "./utils/workflowUtils.js";
+import { visibleToClient } from "./routes/api_routes/finances.js";
 import { refreshRecentStats } from "./utils/stats.js";
 import { cleanupStaleUploads } from "./routes/api_routes/uploads.js";
 import { autoSendMonthlyReports } from "./routes/api_routes/integrations.js";
@@ -34,17 +35,23 @@ export async function shrinkOldImages() {
   return true;
 }
 
-/** Reminds admins and the client once a day about unpaid invoices past their due date. */
+const OVERDUE_EVERY_DAYS = 7;
+
+/**
+ * Reminds admins and the client about unpaid invoices past their due date: once when it passes
+ * and then weekly. Drafts are nobody's debt yet, and the client only hears about invoices they got.
+ */
 export function notifyOverdueInvoices(today = todayJalali()) {
   let changed = false;
   for (const inv of invoices) {
-    if (inv.status === "paid" || inv.status === "cancelled" || inv.doc_type === "quote") continue;
+    if (inv.status !== "issued" || inv.doc_type === "quote") continue;
     const due = normalizeJalaliDate(inv.due_date);
     if (!due || due >= today) continue;
-    const alreadyNotified = notifications.some(
-      (n) => n.type === "invoice_overdue" && n.target_id === inv.id && n.notified_on === today,
-    );
-    if (alreadyNotified) continue;
+    if (parseAmount(inv.total) <= parseAmount(inv.paid_amount)) continue;
+    // Older data kept the day only on the notification.
+    const last = inv.overdue_reminded_on || notifications.reduce((d, n) => (n.type === "invoice_overdue" && n.target_id === inv.id && n.notified_on > d ? n.notified_on : d), "");
+    if (last && jalaliDiffDays(last, today) < OVERDUE_EVERY_DAYS) continue;
+    inv.overdue_reminded_on = today;
     addNotification(
       "سررسید فاکتور",
       `مهلت پرداخت فاکتور ${inv.invoice_number} به پایان رسیده است.`,
@@ -54,16 +61,15 @@ export function notifyOverdueInvoices(today = todayJalali()) {
       "invoice_overdue",
       inv.id,
     );
-    addNotification(
+    if (visibleToClient(inv) && inv.org_id) addNotification(
       "یادآوری تسویه حساب",
       `مهلت پرداخت فاکتور شماره ${inv.invoice_number} به پایان رسیده است. لطفا نسبت به تسویه آن اقدام نمایید.`,
       "client",
-      inv.org_id ?? null,
-      "",
+      inv.org_id,
+      "/client-quotes",
       "invoice_overdue",
       inv.id,
     );
-    for (const n of notifications.slice(-2)) n.notified_on = today;
     changed = true;
   }
   return changed;

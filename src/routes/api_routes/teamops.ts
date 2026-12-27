@@ -6,7 +6,7 @@ import { hasPermission } from "../../utils/authUtils.js";
 import { addDaysToJalali, jalaliDiffDays, nextId, normalizeJalaliDate, parseAmount, todayJalali, toInt } from "../../utils/helpers.js";
 import { cardColleagueIds } from "../../utils/contentUtils.js";
 import { DELIVERED_STATUSES, openCardsOf, openWorkOf, shootsOn } from "../../utils/workflowUtils.js";
-import { docType, priceOf, toNumber } from "./finances.js";
+import { docType, priceOf, inToman, toNumber } from "./finances.js";
 
 /** Timesheets, profitability per brand and the team's workload. */
 const subRouter = express.Router();
@@ -173,7 +173,7 @@ subRouter.get("/profitability", checkPermission("timesheet_report"), (req, res) 
     if (docType(inv) !== "invoice" || inv.status === "cancelled" || inv.status === "draft") continue;
     const d = normalizeJalaliDate(inv.issue_date);
     if (!d || d < from || d > to) continue;
-    row(inv.org_id).invoiced += toNumber(inv.total);
+    row(inv.org_id).invoiced += inToman(inv, inv.total);
   }
   for (const c of contents) {
     const d = normalizeJalaliDate(c.publish_date);

@@ -109,8 +109,17 @@
         }
         async function bill(orgId, docType) {
             const y = document.getElementById('fYear').value, m = document.getElementById('fMonth').value;
-            const res = await api('/api/contract_invoice', { org_id: orgId, year: y, month: m, doc_type: docType }, { success: 'ساخته شد' });
-            if (res && res.data) location.href = 'invoice?id=' + res.data.id;
+            const send = async (force) => (await fetch('/api/contract_invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ org_id: orgId, year: y, month: m, doc_type: docType, force }) })).json();
+            let res;
+            try {
+                res = await send(false);
+                if (res.code === 'exists') {
+                    if (!(await window.customConfirm(res.message + ' باز هم یکی دیگر ساخته شود؟'))) return;
+                    res = await send(true);
+                }
+            } catch (e) { return showToast('خطا در ارتباط با سرور', 'error'); }
+            if (res.status !== 'success') return showToast(res.message, 'error');
+            if (res.data) location.href = 'invoice?id=' + res.data.id;
         }
         load();
     </script>

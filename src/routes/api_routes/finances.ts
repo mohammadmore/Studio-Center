@@ -1,4 +1,5 @@
 import express from "express";
+import crypto from "crypto";
 import { contents, expenses, invoices, organizations, settings } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId } from "../../middleware/auth.js";
@@ -15,6 +16,61 @@ export function priceOf(type: string) {
 
 export function toNumber(value: unknown) {
   return parseAmount(value);
+}
+
+/** An amount of an invoice or quote in toman (documents can be written in rial). */
+export function inToman(inv: any, value: unknown) {
+  return inv?.currency === "rial" ? toNumber(value) / 10 : toNumber(value);
+}
+export const currencyName = (inv: any) => (inv?.currency === "rial" ? "ریال" : "تومان");
+
+/**
+ * The amounts of a document as the server works them out from its lines, so a wrong or edited
+ * form cannot store a total that does not match. Without lines the typed total is kept.
+ */
+export function cleanAmounts(body: any): { error: string } | { items: any[]; subtotal: number; tax: number; discount: number; total: number } {
+  const items = (Array.isArray(body.items) ? body.items : [])
+    .filter((it: any) => it && typeof it === "object")
+    .map((it: any) => {
+      const qty = it.qty === undefined || it.qty === "" ? 1 : toNumber(it.qty);
+      const unit = it.unit_price === undefined ? toNumber(it.row_total) / (qty || 1) : toNumber(it.unit_price);
+      return { ...it, qty, unit_price: unit, row_total: Math.round(qty * unit * 100) / 100 };
+    });
+  const tax = toNumber(body.tax);
+  const discount = toNumber(body.discount);
+  if (items.some((it: any) => it.qty < 0)) return { error: "تعداد اقلام نمی‌تواند منفی باشد" };
+  if (tax < 0 || discount < 0) return { error: "مالیات و تخفیف نمی‌تواند منفی باشد" };
+  const subtotal = items.length ? items.reduce((s: number, it: any) => s + it.row_total, 0) : toNumber(body.subtotal ?? body.total);
+  const total = items.length ? subtotal + tax - discount : toNumber(body.total);
+  if (total < 0) return { error: "جمع سند منفی شده است؛ تخفیف یا اقلام را بررسی کنید" };
+  return { items, subtotal, tax, discount, total };
+}
+
+const actorOf = (req: any) => req.user?.full_name || req.user?.username || "";
+
+/** Notes a change of the paid amount, so it stays known who recorded what and when. */
+function recordPayment(inv: any, amount: number, req: any, extra: any = {}) {
+  if (!amount) return;
+  inv.payments = Array.isArray(inv.payments) ? inv.payments : [];
+  inv.payments.push({ id: crypto.randomBytes(5).toString("hex"), amount, date: todayJalali(), at: new Date().toISOString(), by: actorOf(req), note: "", ...extra });
+  inv.paid_amount = toNumber(inv.paid_amount) + amount;
+}
+
+/** Keeps the paid amount in step with the status: "paid" means all of it, and back again. */
+function applyInvoiceStatus(inv: any, status: string, req: any) {
+  const was = inv.status;
+  inv.status = status;
+  if (docType(inv) !== "invoice") return;
+  const total = toNumber(inv.total);
+  if (status === "paid" && toNumber(inv.paid_amount) < total) {
+    recordPayment(inv, total - toNumber(inv.paid_amount), req, { note: "با تغییر وضعیت به «پرداخت شده»", auto: true });
+  } else if (was === "paid" && status !== "paid") {
+    const last = inv.payments?.[inv.payments.length - 1];
+    if (last?.auto) {
+      inv.payments.pop();
+      inv.paid_amount = Math.max(0, toNumber(inv.paid_amount) - toNumber(last.amount));
+    }
+  }
 }
 
 const INVOICE_STATUSES = ["draft", "issued", "paid", "cancelled"];
@@ -43,6 +99,7 @@ export function convertQuote(quote: any, actor: string) {
   // The quote's "sent" time must not carry over: the invoice reaches the client only when sent.
   delete inv.sent_at;
   delete inv.versions;
+  delete inv.payments;
   delete inv.updated_at;
   delete inv.updated_by;
   inv.version = 1;
@@ -87,24 +144,19 @@ subRouter.get(
   "/get_finance_report",
   checkPermission("finance"),
   (req, res) => {
+    // Income is what was invoiced; everything here is in toman.
     let total_revenue = 0;
-    contents.forEach((c) => {
-      const comps = c.components_count || {};
-      const compKeys = Object.keys(comps);
-      if (compKeys.length > 0) {
-        compKeys.forEach((k) => {
-          const count = Math.max(0, parseInt(comps[k]) || 0);
-          if (count > 0) {
-            total_revenue += priceOf(k) * count;
-          }
-        });
-      }
-    });
+    let total_received = 0;
+    for (const inv of invoices) {
+      if (docType(inv) !== "invoice" || !["issued", "paid"].includes(inv.status)) continue;
+      total_revenue += inToman(inv, inv.total);
+      total_received += inv.status === "paid" ? inToman(inv, inv.total) : inToman(inv, inv.paid_amount);
+    }
     const total_expenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const net_profit = total_revenue - total_expenses;
     res.json({
       status: "success",
-      data: { total_revenue, total_expenses, net_profit, expenses },
+      data: { total_revenue, total_received, total_expenses, net_profit, expenses },
       recent_expenses: expenses,
     });
   },
@@ -116,15 +168,28 @@ subRouter.post("/save_expense", checkPermission("finance"), (req, res) => {
   if (value <= 0) {
     return res.status(400).json({ status: "error", message: "مبلغ هزینه نامعتبر است" });
   }
-  expenses.push({
-    id: nextId(expenses),
-    description: description || "هزینه تولید محتوا",
-    project_name: project_name || "بدون پروژه",
+  const existing = req.body.id ? expenses.find((e) => e.id == req.body.id) : null;
+  if (req.body.id && !existing) return res.status(404).json({ status: "error", message: "هزینه یافت نشد" });
+  if (date && !normalizeJalaliDate(date)) return res.status(400).json({ status: "error", message: "تاریخ هزینه نامعتبر است" });
+  const fields = {
+    description: String(description || "").trim().slice(0, 500) || "هزینه تولید محتوا",
+    project_name: String(project_name || "").trim().slice(0, 200) || "بدون پروژه",
     amount: value,
-    date: normalizeJalaliDate(date) || todayJalali(),
-  });
+    date: normalizeJalaliDate(date) || existing?.date || todayJalali(),
+  };
+  if (existing) Object.assign(existing, fields, { updated_at: new Date().toISOString(), updated_by: actorOf(req) });
+  else expenses.push({ id: nextId(expenses), ...fields, created_at: new Date().toISOString(), created_by: actorOf(req) });
   saveDatabase();
-  res.json({ status: "success", message: "هزینه ثبت شد" });
+  res.json({ status: "success", message: existing ? "هزینه ویرایش شد" : "هزینه ثبت شد" });
+});
+
+subRouter.post("/delete_expense", checkPermission("finance"), (req: any, res) => {
+  const idx = expenses.findIndex((e) => e.id == req.body.id);
+  if (idx === -1) return res.status(404).json({ status: "error", message: "هزینه یافت نشد" });
+  const [row] = expenses.splice(idx, 1);
+  const binId = moveToRecycleBin("expenses", row, `هزینه: ${row.description}`, req.user);
+  saveDatabase();
+  res.json({ status: "success", message: "هزینه به سطل زباله منتقل شد", bin_id: binId });
 });
 
 subRouter.get("/invoices", checkPermission("invoice"), (req, res) => {
@@ -139,11 +204,6 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
     issue_date,
     due_date,
     status,
-    items,
-    subtotal,
-    tax,
-    discount,
-    total,
     notes,
     paid_amount,
   } = req.body;
@@ -157,29 +217,36 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
     if (org_id && !organizations.some((o) => o.id == org_id)) {
       return res.status(400).json({ status: "error", message: "سازمان یافت نشد" });
     }
-    if (items !== undefined && !Array.isArray(items)) {
+    if (req.body.items !== undefined && !Array.isArray(req.body.items)) {
       return res.status(400).json({ status: "error", message: "اقلام فاکتور نامعتبر است" });
+    }
+    const sums = cleanAmounts(req.body);
+    if ("error" in sums) return res.status(400).json({ status: "error", message: sums.error });
+    const { items, subtotal, tax, discount, total } = sums;
+    const paid = toNumber(paid_amount);
+    if (paid < 0 || (paid > total && !(existing && paid === toNumber(existing.paid_amount) && total === toNumber(existing.total)))) {
+      return res.status(400).json({ status: "error", message: "مبلغ پرداخت‌شده از جمع سند بیشتر (یا منفی) است" });
     }
     if (id) {
       const inv2 = invoices.find((i) => i.id == id);
       if (inv2 && req.body.as_new) {
         // "Issue as a new invoice": the original stays as it is; the copy gets its own number.
-        return createInvoice(inv2);
+        return createInvoice(inv2, sums, paid);
       }
       if (inv2) {
         const before = invoiceSnapshot(inv2);
         inv2.org_id = org_id;
         inv2.issue_date = issue_date;
         inv2.due_date = normalizeJalaliDate(due_date) || due_date;
-        inv2.status = status || inv2.status;
         inv2.items = items;
         inv2.subtotal = subtotal;
         inv2.tax = tax;
         inv2.discount = discount;
         inv2.total = total;
         inv2.notes = notes;
-        inv2.paid_amount = toNumber(paid_amount);
         inv2.doc_type = kind;
+        recordPayment(inv2, paid - toNumber(inv2.paid_amount), req, { note: "ویرایش مبلغ پرداختی در فاکتور" });
+        applyInvoiceStatus(inv2, status || inv2.status, req);
         if (req.body.currency === "rial" || req.body.currency === "toman") inv2.currency = req.body.currency;
         if (typeof req.body.free === "boolean") inv2.free = req.body.free;
         if (req.body.print_options !== undefined) inv2.print_options = cleanPrintOptions(req.body.print_options);
@@ -203,9 +270,10 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
         });
       }
     }
-    return createInvoice(null);
+    return createInvoice(null, sums, paid);
   }
-  function createInvoice(source: any) {
+  function createInvoice(source: any, sums: any, paid: number) {
+    const { items, subtotal, tax, discount, total } = sums;
     const newId =
       nextId(invoices);
     const inv: any = {
@@ -221,7 +289,7 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
       discount,
       total,
       notes,
-      paid_amount: toNumber(paid_amount),
+      paid_amount: 0,
       doc_type: kind,
       currency: req.body.currency === "rial" ? "rial" : "toman",
       free: req.body.free === true || !!source?.free,
@@ -232,6 +300,8 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
       created_by: (req as any).user?.full_name || (req as any).user?.username || "",
     };
     if (source) inv.based_on = source.id;
+    recordPayment(inv, paid, req);
+    applyInvoiceStatus(inv, inv.status, req);
     invoices.push(inv);
     saveDatabase();
     return res.json({
@@ -253,7 +323,8 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
   if (action === "update_status") {
     const inv = invoices.find((i) => i.id == id);
     if (inv) {
-      inv.status = status;
+      if (!status) return res.status(400).json({ status: "error", message: "وضعیت سند نامعتبر است" });
+      applyInvoiceStatus(inv, status, req);
       saveDatabase();
       return res.json({
         status: "success",
@@ -270,7 +341,7 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
     quote.sent_at = new Date().toISOString();
     addNotification(
       "پیش‌فاکتور جدید",
-      `پیش‌فاکتور شماره ${quote.invoice_number} به مبلغ ${toNumber(quote.total).toLocaleString("fa-IR")} تومان برای بررسی و تایید شما ارسال شد.`,
+      `پیش‌فاکتور شماره ${quote.invoice_number} به مبلغ ${toNumber(quote.total).toLocaleString("fa-IR")} ${currencyName(quote)} برای بررسی و تایید شما ارسال شد.`,
       "client",
       quote.org_id,
       "/client-quotes",
@@ -290,7 +361,7 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
     inv.sent_at = new Date().toISOString();
     addNotification(
       again ? "فاکتور به‌روز شد" : "فاکتور جدید",
-      `فاکتور شماره ${inv.invoice_number} به مبلغ ${toNumber(inv.total).toLocaleString("fa-IR")} ${inv.currency === "rial" ? "ریال" : "تومان"} برای شما ارسال شد.`,
+      `فاکتور شماره ${inv.invoice_number} به مبلغ ${toNumber(inv.total).toLocaleString("fa-IR")} ${currencyName(inv)} برای شما ارسال شد.`,
       "client",
       inv.org_id,
       "/client-quotes",
@@ -329,7 +400,18 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
       if (amount <= 0) {
         return res.status(400).json({ status: "error", message: "مبلغ پرداخت نامعتبر است" });
       }
-      inv.paid_amount = toNumber(inv.paid_amount) + amount;
+      if (docType(inv) !== "invoice" || inv.status === "cancelled") {
+        return res.status(400).json({ status: "error", message: "برای این سند نمی‌توان پرداخت ثبت کرد" });
+      }
+      const left = toNumber(inv.total) - toNumber(inv.paid_amount);
+      if (amount > left) {
+        return res.status(400).json({ status: "error", message: `مبلغ از مانده‌ی فاکتور (${Math.max(0, left).toLocaleString("fa-IR")} ${currencyName(inv)}) بیشتر است` });
+      }
+      if (req.body.date && !normalizeJalaliDate(req.body.date)) {
+        return res.status(400).json({ status: "error", message: "تاریخ پرداخت نامعتبر است" });
+      }
+      recordPayment(inv, amount, req, { date: normalizeJalaliDate(req.body.date) || todayJalali(), note: String(req.body.note || "").trim().slice(0, 300) });
+      if (inv.status === "draft") inv.status = "issued";
       if (inv.paid_amount >= toNumber(inv.total) && toNumber(inv.total) > 0) inv.status = "paid";
       saveDatabase();
       return res.json({
@@ -338,6 +420,16 @@ subRouter.post("/invoices", checkPermission("invoice"), (req, res) => {
           "پرداخت ثبت شد",
       });
     }
+  }
+  if (action === "delete_payment") {
+    const inv = invoices.find((i) => i.id == id);
+    const at = (inv?.payments || []).findIndex((p: any) => p.id === req.body.payment_id);
+    if (at === -1) return res.status(404).json({ status: "error", message: "پرداخت یافت نشد" });
+    const [p] = inv.payments.splice(at, 1);
+    inv.paid_amount = Math.max(0, toNumber(inv.paid_amount) - toNumber(p.amount));
+    if (inv.status === "paid" && inv.paid_amount < toNumber(inv.total)) inv.status = "issued";
+    saveDatabase();
+    return res.json({ status: "success", message: "پرداخت حذف شد" });
   }
   return res
     .status(404)
@@ -429,8 +521,9 @@ subRouter.get(
         }
       }
       const date = normalizeJalaliDate(c.publish_date);
-      if (start_date && date && date < start_date) return false;
-      if (end_date && date && date > end_date) return false;
+      // With a period chosen, cards without a date are not part of it.
+      if (start_date && (!date || date < start_date)) return false;
+      if (end_date && (!date || date > end_date)) return false;
       return true;
     });
     const items: any[] = [];

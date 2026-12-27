@@ -248,7 +248,7 @@ subRouter.get("/client_todo", (req: any, res) => {
     review: awaiting.length,
     review_first_id: awaiting[0]?.id ?? null,
     quotes: docs.filter((i) => docType(i) === "quote" && !i.client_decision && !["rejected", "converted", "accepted"].includes(i.status)).length,
-    invoices: docs.filter((i) => docType(i) === "invoice" && Number(i.total) > 0 && Number(i.paid_amount || 0) < Number(i.total)).length,
+    invoices: docs.filter((i) => docType(i) === "invoice" && !["paid", "cancelled", "draft"].includes(i.status) && Number(i.total) > 0 && Number(i.paid_amount || 0) < Number(i.total)).length,
     files: mine.filter((c) => c.delivered_at && Date.parse(c.delivered_at) > weekAgo).length,
     requests: requests.filter((r) => r.org_id == orgId && r.status === "needs_info").length,
     messages: mine.filter((c) => {

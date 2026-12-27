@@ -5,6 +5,7 @@ import {
   collections,
   contentTemplates,
   contents,
+  expenses,
   invoices,
   mediaAssets,
   organizations,
@@ -88,6 +89,7 @@ const RESTORE_TARGETS: Record<string, any[]> = {
   invoices,
   roles,
   mediaAssets,
+  expenses,
 };
 
 /** Arrays a bulk import can add to (and an undo can take back out of). */

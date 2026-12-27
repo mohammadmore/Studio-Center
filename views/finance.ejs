@@ -68,9 +68,10 @@
         <!-- کارت‌های آمار کلان -->
         <div class="finance-cards">
             <div class="fin-card card-rev">
-                <div class="fin-title">درآمد ناخالص (ارزش قراردادها)</div>
+                <div class="fin-title">درآمد (فاکتورهای صادرشده)</div>
                 <div class="fin-amount" id="valRevenue">۰</div>
                 <div class="fin-currency">تومان</div>
+                <div style="color: var(--text-gray); font-size: .85rem; margin-top: 6px;">دریافت‌شده: <b id="valReceived">۰</b> تومان</div>
             </div>
             
             <div class="fin-card card-exp">
@@ -80,7 +81,7 @@
             </div>
             
             <div class="fin-card card-profit">
-                <div class="fin-title">سود خالص استودیو</div>
+                <div class="fin-title" id="profitTitle">سود خالص استودیو</div>
                 <div class="fin-amount" id="valProfit" style="color: var(--success-color);">۰</div>
                 <div class="fin-currency">تومان</div>
             </div>
@@ -105,7 +106,8 @@
                     <th>بابت (شرح هزینه)</th>
                     <th>پروژه / محتوای مرتبط</th>
                     <th>مبلغ کسر شده</th>
-                    <th>تاریخ ثبت</th>
+                    <th>تاریخ</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody id="expenseTableBody">
@@ -116,6 +118,7 @@
 
     <script src="assets/js/app.js?v=4"></script>
     <script>
+        let expenseList = [];
         async function loadFinanceData() {
             try {
                 const res = await fetch('/api/get_finance_report');
@@ -128,18 +131,23 @@
                     // آپدیت کارت‌های بالا
                     document.getElementById('valRevenue').innerText = formatMoney(data.total_revenue);
                     document.getElementById('valExpenses').innerText = formatMoney(data.total_expenses);
-                    document.getElementById('valProfit').innerText = formatMoney(data.net_profit);
+                    document.getElementById('valReceived').innerText = formatMoney(data.total_received);
+                    const profit = document.getElementById('valProfit');
+                    profit.innerText = formatMoney(data.net_profit);
+                    profit.style.color = data.net_profit < 0 ? 'var(--error-color)' : 'var(--success-color)';
+                    document.getElementById('profitTitle').innerText = data.net_profit < 0 ? 'زیان استودیو' : 'سود خالص استودیو';
+                    expenseList = data.expenses || [];
 
                     // آپدیت جدول ریز هزینه‌ها
                     const tbody = document.getElementById('expenseTableBody');
                     tbody.innerHTML = '';
                     
                     if(data.expenses.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 40px 20px;">
+                        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px 20px;">
                             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--text-gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.5; margin-bottom: 12px;"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                                 <div style="color: var(--text-gray); font-size: 1.1rem; font-weight: bold; margin-bottom: 4px;">هزینه‌ای ثبت نشده است</div>
-                                <div style="color: var(--text-muted); font-size: 0.9rem;">هزینه‌های ثبت شده روی محتوا‌های دپو در این جدول نمایش داده می‌شوند.</div>
+                                <div style="color: var(--text-muted); font-size: 0.9rem;">هزینه‌هایی که با دکمه‌ی بالا ثبت کنید اینجا می‌آیند.</div>
                             </div>
                         </td></tr>`;
                     } else {
@@ -147,18 +155,19 @@
                             const dateStr = typeof exp.date === 'string' && exp.date.includes('/') ? exp.date : new Date(exp.date).toLocaleDateString('fa-IR');
                             tbody.insertAdjacentHTML('beforeend', `
                                 <tr>
-                                    <td>${index + 1}</td>
+                                    <td>${window.fa(index + 1)}</td>
                                     <td style="font-weight: bold; color: var(--text-dark);">${escapeHtml(exp.description)}</td>
                                     <td>${escapeHtml(exp.project_name)}</td>
                                     <td style="color: var(--error-color); font-weight: bold;">${formatMoney(exp.amount)} تومان</td>
-                                    <td>${escapeHtml(dateStr)}</td>
+                                    <td>${escapeHtml(window.fa(dateStr))}</td>
+                                    <td style="white-space: nowrap;"><button type="button" class="wf-btn sm" onclick="openExpenseModal(${Number(exp.id)})">ویرایش</button> <button type="button" class="wf-btn sm danger" onclick="deleteExpense(${Number(exp.id)})">حذف</button></td>
                                 </tr>
                             `);
                         });
                     }
                 }
             } catch(e) {
-                document.getElementById('expenseTableBody').innerHTML = '<tr><td colspan="5" style="text-align: center; color: red;">خطا در ارتباط با سرور حسابداری</td></tr>';
+                document.getElementById('expenseTableBody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: red;">خطا در ارتباط با سرور حسابداری</td></tr>';
             }
         }
 
@@ -167,64 +176,29 @@
         });
     </script>
 
-    <!-- Modal for adding expense -->
-    <div class="modal-overlay" id="expenseModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; padding: 20px;">
-        <div class="modal-box" style="background: var(--card-bg); width: 100%; width: 100%; max-width: 450px; box-sizing: border-box; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
-            <h3 style="color: var(--primary-color); margin-bottom: 20px; margin-top: 0;">ثبت هزینه جدید</h3>
-            
-            <label style="display: block; font-weight: bold; margin-bottom: 8px;">بابت (شرح هزینه):</label>
-            <input type="text" id="expDesc" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 8px;">
-            
-            <label style="display: block; font-weight: bold; margin-bottom: 8px;">پروژه / محتوا مرتبط:</label>
-            <input type="text" id="expProject" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 8px;">
-            
-            <label style="display: block; font-weight: bold; margin-bottom: 8px;">مبلغ (تومان):</label>
-            <input type="text" inputmode="numeric" id="expAmount" style="width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid var(--border-color); border-radius: 8px;">
-            
-            <div style="display: flex; gap: 10px; justify-content: flex-end;">
-                <button type="button" class="btn-outline"  onclick="closeExpenseModal()" >انصراف</button>
-                <button class="btn-primary"  onclick="saveExpense()" style="">ثبت هزینه</button>
-            </div>
-        </div>
-    </div>
-    
     <script>
-        function openExpenseModal() {
-            document.getElementById('expDesc').value = '';
-            document.getElementById('expProject').value = '';
-            document.getElementById('expAmount').value = '';
-            document.getElementById('expenseModal').style.display = 'flex';
+        /** Adds an expense, or edits one. */
+        function openExpenseModal(id) {
+            const e = expenseList.find(x => x.id === id) || {};
+            const m = wfModal(id ? 'ویرایش هزینه' : 'ثبت هزینه جدید', `
+                <label class="wf-label">بابت (شرح هزینه)<input class="form-control" id="expDesc" value="${escapeHtml(e.description || '')}"></label>
+                <label class="wf-label">پروژه / برند / محتوای مرتبط<input class="form-control" id="expProject" value="${escapeHtml(e.project_name || '')}"></label>
+                <div class="wf-grid-2">
+                    <label class="wf-label">مبلغ (تومان)<input class="form-control" id="expAmount" inputmode="numeric" value="${e.amount ? fa(e.amount) : ''}"></label>
+                    <label class="wf-label">تاریخ<input class="form-control" id="expDate" data-jdp value="${escapeHtml(fa(e.date || ''))}" placeholder="امروز"></label>
+                </div>
+                <div class="wf-actions"><button type="button" class="btn-primary" id="expSave">ذخیره</button></div>`);
+            m.q('#expSave').onclick = async () => {
+                const body = { id: id || undefined, description: m.q('#expDesc').value, project_name: m.q('#expProject').value, amount: m.q('#expAmount').value, date: m.q('#expDate').value };
+                if (!body.description.trim() || !body.amount.trim()) return showToast('لطفاً شرح هزینه و مبلغ را وارد کنید');
+                if (await api('/api/save_expense', body, { success: 'هزینه ذخیره شد' })) { m.close(); loadFinanceData(); }
+            };
         }
-        function closeExpenseModal() {
-            document.getElementById('expenseModal').style.display = 'none';
+        async function deleteExpense(id) {
+            if (!(await window.customConfirm('این هزینه حذف شود؟ از سطل زباله قابل بازیابی است.'))) return;
+            if (await api('/api/delete_expense', { id }, { success: 'هزینه حذف شد' })) loadFinanceData();
         }
-        async function saveExpense() {
-            const desc = document.getElementById('expDesc').value;
-            const project = document.getElementById('expProject').value;
-            const amount = document.getElementById('expAmount').value;
-            
-            if(!desc || !amount) {
-                showToast('لطفاً شرح هزینه و مبلغ را وارد کنید');
-                return;
-            }
-            
-            try {
-                const res = await fetch('/api/save_expense', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ description: desc, project_name: project, amount: amount })
-                });
-                if((await res.json()).status === 'success') {
-                    closeExpenseModal();
-                    loadFinanceData();
-                } else {
-                    showToast('خطا در ثبت هزینه', 'error');
-                }
-            } catch(e) {
-                showToast('خطا در ارتباط با سرور', 'error');
-            }
-        }
-    
+
         function filterExpenses() {
             const query = document.getElementById('searchExpenses').value.toLowerCase();
             const rows = document.querySelectorAll('#expenseTableBody tr');

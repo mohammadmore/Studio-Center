@@ -102,7 +102,7 @@
                 ${itemRows(r.next_month, false)}
                 ${CLIENT ? (r.next_plan ? `<div style="white-space:pre-wrap;margin-top:8px">${escapeHtml(r.next_plan)}</div>` : '') : `<textarea class="form-control no-print" id="rNext" rows="4" style="margin-top:8px" placeholder="ایده‌ها و برنامه ماه بعد…">${escapeHtml(r.next_plan)}</textarea>`}
             </div>
-            ${r.invoices.length ? `<div class="wf-card"><h3><i class=ai data-ic=credit-card></i> فاکتورهای این ماه</h3>${r.invoices.map(i => `<div>فاکتور ${fa(i.invoice_number)}: ${money(i.total)} — ${i.status === 'paid' ? 'پرداخت شده' : 'منتظر پرداخت'}</div>`).join('')}</div>` : ''}
+            ${r.invoices.length ? `<div class="wf-card"><h3><i class=ai data-ic=credit-card></i> فاکتورهای این ماه</h3>${r.invoices.map(i => `<div>فاکتور ${fa(i.invoice_number)}: ${money(i.total).replace(/ تومان$/, i.currency === 'rial' ? ' ریال' : ' تومان')} — ${i.status === 'paid' ? 'پرداخت شده' : 'منتظر پرداخت'}</div>`).join('')}</div>` : ''}
             ${CLIENT ? '' : `<div class="wf-actions no-print"><button type="button" class="wf-btn" onclick="save()">ذخیره یادداشت‌ها</button><button type="button" class="wf-btn primary" onclick="save('send')"><i class=ai data-ic=send></i> ذخیره و ارسال برای کارفرما</button></div>`}`;
     }
     async function save(action) {

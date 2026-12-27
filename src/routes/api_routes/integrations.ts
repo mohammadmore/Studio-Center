@@ -246,7 +246,7 @@ export function monthlyReport(org: any, year: number, month: number, forClient: 
   }
   const monthInvoices = invoices
     .filter((i) => i.org_id == org.id && docType(i) === "invoice" && i.status !== "draft" && (!forClient || i.sent_at) && normalizeJalaliDate(i.issue_date).startsWith(prefix))
-    .map((i) => ({ id: i.id, invoice_number: i.invoice_number, total: toNumber(i.total), paid_amount: toNumber(i.paid_amount), status: i.status }));
+    .map((i) => ({ id: i.id, invoice_number: i.invoice_number, total: toNumber(i.total), paid_amount: toNumber(i.paid_amount), status: i.status, currency: i.currency === "rial" ? "rial" : "toman" }));
   const notes = org.monthly_reports?.[prefix] || {};
   const item = (c: any) => ({
     id: c.id,
@@ -269,7 +269,7 @@ export function monthlyReport(org: any, year: number, month: number, forClient: 
     next_month: ofOrg.filter((c) => normalizeJalaliDate(c.publish_date).startsWith(nextPrefix)).map(item),
     metrics: Object.values(metrics),
     totals,
-    invoices: forClient ? monthInvoices.map(({ id, invoice_number, total, status }) => ({ id, invoice_number, total, status })) : monthInvoices,
+    invoices: forClient ? monthInvoices.map(({ id, invoice_number, total, status, currency }) => ({ id, invoice_number, total, status, currency })) : monthInvoices,
     summary: notes.summary || "",
     next_plan: notes.next_plan || "",
     sent_at: notes.sent_at || null,
