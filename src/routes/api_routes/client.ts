@@ -12,13 +12,26 @@ import { latestVersion, revisionOwnerIds, revisionRounds } from "../../utils/wor
 
 const subRouter = express.Router();
 
+const AWAITING_CLIENT = ["client_review", "pending_client_review"];
+
+/**
+ * A card is reviewed while it waits for the brand. Afterwards the brand may still change its
+ * mind, until the studio moves the card on; "needs revision" also comes from the studio's own
+ * check, so there it takes an earlier decision of the brand.
+ */
+function openForReview(card: any) {
+  if (AWAITING_CLIENT.includes(card.status) || card.status === "approved_by_client") return true;
+  return card.status === "needs_revision" && Array.isArray(card.client_reviews) && card.client_reviews.length > 0;
+}
+
 // Internal notes and history are not meant for the brand's eyes.
-function clientView(c: any) {
+export function clientView(c: any) {
   const { activity_log, version_history, comments, review_versions, stage_plan, client_review_undo, thread, ...rest } = c;
   const versions = (review_versions || []).filter((v: any) => v.sent_to_client_at);
   const last = versions[versions.length - 1];
   return {
     ...rest,
+    can_review: openForReview(c),
     versions_count: versions.length,
     has_versions: versions.length > 0,
     thread_count: Array.isArray(thread) ? thread.length : 0,
@@ -160,6 +173,9 @@ subRouter.post("/client_review", (req: any, res) => {
   }
   const item = findReviewable(req, res, content_id);
   if (!item) return;
+  if (!openForReview(item)) {
+    return res.status(400).json({ status: "error", message: "این محتوا الان منتظر بررسی نیست؛ صفحه را تازه کنید." });
+  }
   const r: any = applyClientReview(req, item, action, comment, tags);
   if (r.error) return res.status(400).json({ status: "error", message: r.error });
   saveDatabase();
@@ -181,7 +197,7 @@ subRouter.post("/client_review_bulk", (req: any, res) => {
   for (const id of ids) {
     const item = contents.find((c) => c.id == id);
     if (!item || (isClient(req) && item.org_id != clientOrgId(req))) continue;
-    if (!["client_review", "pending_client_review"].includes(item.status)) continue;
+    if (!AWAITING_CLIENT.includes(item.status)) continue;
     const r: any = applyClientReview(req, item, "approve", "", []);
     if (!r.error) done++;
   }
@@ -198,6 +214,10 @@ subRouter.post("/client_review_undo", (req: any, res) => {
   if (!u || Date.now() - Number(u.at) > UNDO_WINDOW_MS || u.by !== reviewerName(req)) {
     return res.status(400).json({ status: "error", message: "زمان برگرداندن این تصمیم گذشته است" });
   }
+  // The studio moved the card on in the meantime.
+  if (!["approved_by_client", "needs_revision"].includes(item.status)) {
+    return res.status(400).json({ status: "error", message: "استودیو کار روی این محتوا را ادامه داده است؛ اگر نظرتان عوض شده در گفت‌وگو بنویسید." });
+  }
   item.status = u.status;
   item.client_comment = u.client_comment ?? "";
   if (Array.isArray(item.client_reviews)) item.client_reviews.pop();
@@ -213,8 +233,6 @@ subRouter.post("/client_review_undo", (req: any, res) => {
   res.json({ status: "success", message: "تصمیم برگردانده شد" });
 });
 
-
-const AWAITING_CLIENT = ["client_review", "pending_client_review"];
 
 /** What is waiting on the client right now, for the dashboard strip and the menu counters. */
 subRouter.get("/client_todo", (req: any, res) => {

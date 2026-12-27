@@ -28,7 +28,9 @@ export function loadSessionUser(req: any, res: any, next: any) {
     req.session = null;
     return next();
   }
-  req.user = user;
+  // The username as it is now: it may have been changed since this session began, and it
+  // decides whose operations and deletions these are.
+  req.user = user.role_id !== "client" && account.username && account.username !== user.username ? { ...user, username: account.username } : user;
   req.account = account;
   // Activity keeps the session alive: the cookie (7 days) is renewed at most once an hour,
   // so someone working in the panel is never logged out in the middle of their work.

@@ -16,7 +16,7 @@ import icsRouter from "./routes/ics.js";
 import { loadSessionUser } from "./middleware/auth.js";
 import { sessionMiddleware } from "./middleware/session.js";
 import { auditRequest } from "./middleware/audit.js";
-import { acquireStorageLock, flushDatabase, isDatabaseReady, saveDatabase, syncFromStorage, syncWithin } from "./store/db.js";
+import { acquireStorageLock, discardUnsavedChanges, flushDatabase, isDatabaseReady, saveDatabase, syncFromStorage, syncWithin } from "./store/db.js";
 import { settings } from "./store/state.js";
 import { isSafeFileName } from "./utils/files.js";
 import { emitCacheBust } from "./utils/socket.js";
@@ -41,6 +41,8 @@ function computeAssetVersion() {
 }
 const ASSET_VERSION = computeAssetVersion();
 const BASE = config.basePath;
+const NOT_SAVED = "ذخیره نشد: سرور نتوانست اطلاعات را بنویسد و این تغییر ثبت نشد. چند لحظه بعد دوباره امتحان کنید.";
+const NOT_SAVED_DISK_FULL = "ذخیره نشد: فضای هاست پر است و این تغییر ثبت نشد. بعد از آزاد کردن فضا دوباره انجام دهید.";
 
 /** True when a request path is under the base path ("/studio", "/studio/x", "/studio?x"). */
 export function hasBasePath(url: string) {
@@ -302,20 +304,40 @@ export function createApp() {
         await syncFromStorage();
         return next();
       }
+      // Read here: inside the routers req.path is shortened.
+      const isLogin = /^\/api\/login\b/.test(req.path);
       const release = await acquireStorageLock();
       let done = false;
+      let notSaved: any = null;
       const finishUp = () => {
         if (done) return Promise.resolve();
         done = true;
         return flushDatabase()
-          .catch((e) => console.error("Saving after a change failed:", e))
+          .catch(async (e) => {
+            console.error("Saving after a change failed:", e);
+            // Logging in must keep working with a full disk (somebody has to free it); what it
+            // stores is only a log line, written with the next successful save.
+            if (isLogin) return;
+            notSaved = e;
+            await discardUnsavedChanges().catch((err) => console.error("Reloading the stored data failed:", err));
+          })
           .finally(release);
       };
       // The response goes out only after the change is stored, so the next request (served
-      // by this or another process) already sees it.
+      // by this or another process) already sees it. If it could not be stored, the user is
+      // told so instead of getting the "saved" answer prepared by the route.
       const end = res.end;
       res.end = function (...args: any[]) {
-        finishUp().finally(() => end.apply(res, args));
+        finishUp().finally(() => {
+          if (!notSaved || res.headersSent || res.statusCode >= 400) return end.apply(res, args);
+          const full = ["ENOSPC", "EDQUOT"].includes(notSaved?.code);
+          const body = JSON.stringify({ status: "error", code: "not_saved", message: full ? NOT_SAVED_DISK_FULL : NOT_SAVED });
+          for (const h of ["ETag", "Location", "Content-Encoding"]) res.removeHeader(h);
+          res.statusCode = full ? 507 : 500;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.setHeader("Content-Length", Buffer.byteLength(body));
+          end.call(res, body, "utf8");
+        });
         return res;
       };
       res.on("close", () => void finishUp());

@@ -1,13 +1,13 @@
-import { archiveBatchOperations, BATCH_KEEP_MAX } from "../../utils/archive.js";
 import express from "express";
 import * as jalaali from "jalaali-js";
-import { batch_operations, colleagues, collections, contents, organizations, settings } from "../../store/state.js";
+import { colleagues, collections, contents, organizations, settings } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
 import { effectiveAvatar, hasPermission } from "../../utils/authUtils.js";
 import { addNotification, logContentActivity } from "../../utils/logger.js";
 import { INVALID_DATE_MESSAGE, normalizeJalaliDate, parseJalaliInput, toInt } from "../../utils/helpers.js";
 import { addStageOwnersToTeam, cardColleagueIds, dropManagerFromTeam, resolveColleagueIds } from "../../utils/contentUtils.js";
+import { recordCardEdit } from "../../utils/editHistory.js";
 import { emitToStaff } from "../../utils/socket.js";
 import { managerId, stagePlan } from "../../utils/workflowUtils.js";
 import { canEditCard, CONTENT_PERMS, findOrCreateCollection, notifyNewAssignees } from "./contents.js";
@@ -293,18 +293,7 @@ function applyValues(req: any, card: any, values: any) {
 }
 
 function recordUndo(req: any, before: any[], title: string, description: string) {
-  if (!before.length) return;
-  batch_operations.unshift({
-    id: "batch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-    type: "batch_edit",
-    title,
-    description,
-    previous_states: before,
-    user: req.user?.username || "system",
-    timestamp: new Date().toISOString(),
-    is_undone: false,
-  });
-  if (batch_operations.length > BATCH_KEEP_MAX) archiveBatchOperations();
+  if (before.length) recordCardEdit(req.user?.username || "system", title, description, before);
 }
 
 /** Saves what was filled on one card (and optionally the same value on the next cards). */

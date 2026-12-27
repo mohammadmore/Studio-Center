@@ -22,8 +22,11 @@ import { encryptSecret, isEncrypted } from "../utils/secrets.js";
 import { normalizePasswordInput, passwordProblem } from "../utils/authUtils.js";
 import { tokens } from "./state.js";
 import { tidyAll } from "../utils/tidy.js";
+import { repairReusedIds, syncIdCounters } from "../utils/ids.js";
 
 const SAVE_DELAY_MS = 500;
+/** Wait before trying again after a failed write (e.g. the disk is full). */
+const RETRY_DELAY_MS = 15_000;
 
 let driver: StorageDriver | null = null;
 let ready = false;
@@ -88,6 +91,7 @@ function seedInitialData() {
 /** Repairs records written by older versions so the rest of the code can rely on them. */
 function normalizeLoadedData() {
   ensureWeekDays();
+  syncIdCounters();
   for (const org of organizations) {
     if (org.color !== undefined) org.color = safeColor(org.color);
     if (org.is_active === undefined) org.is_active = 1;
@@ -266,6 +270,7 @@ export async function initDatabase(customDriver?: StorageDriver) {
   if (applyEmergencyAdminReset()) await flushDatabase(true);
   if (markLegacyInvoicesSent()) await flushDatabase(true);
   if (normalizeStoredWorkTypes()) await flushDatabase(true);
+  if (repairReusedIds()) await flushDatabase(true);
   // Names and choices with stray spaces, dates with Persian digits (older data).
   if (tidyAll()) await flushDatabase(true);
   // Rewrite the file at once so no plain-text credential stays on disk.
@@ -283,9 +288,38 @@ export async function initDatabase(customDriver?: StorageDriver) {
 async function writeNow() {
   if (!driver || !ready) return;
   dirty = false;
-  tidyAll();
-  await driver.save(snapshotState());
+  try {
+    tidyAll();
+    syncIdCounters();
+    await driver.save(snapshotState());
+  } catch (e) {
+    // Still not stored: the next write has to include it.
+    dirty = true;
+    throw e;
+  }
   knownVersion = await currentVersion();
+}
+
+/**
+ * Drops changes that could not be stored and goes back to the stored data, so what people see
+ * is what will still be there after a restart (and trying again does not make a duplicate).
+ * Only for the lock holder. Returns false when the stored data cannot be read either.
+ */
+export async function discardUnsavedChanges() {
+  if (!driver || !ready) return false;
+  const data = await driver.load();
+  if (!data) return false;
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  applySnapshot(data);
+  normalizeLoadedData();
+  knownVersion = await currentVersion();
+  dirty = false;
+  // Live updates and messages about the dropped change are not sent.
+  storedCallbacks = [];
+  return true;
 }
 
 // ───────── Several processes on the same data ─────────
@@ -446,19 +480,21 @@ function runSave() {
     return;
   }
   saving = (driver?.version ? backgroundWrite() : writeNow())
+    .then(() => SAVE_DELAY_MS)
     .catch((e) => {
       dirty = true;
       console.error(`Error saving database (${driver?.name}):`, e);
+      return RETRY_DELAY_MS;
     })
-    .finally(() => {
+    .then((delay) => {
       saving = null;
-      if (dirty) scheduleSave();
+      if (dirty) scheduleSave(delay);
     });
 }
 
-function scheduleSave() {
+function scheduleSave(delay = SAVE_DELAY_MS) {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(runSave, SAVE_DELAY_MS);
+  saveTimer = setTimeout(runSave, delay);
 }
 
 /**
@@ -501,10 +537,7 @@ export async function flushDatabase(force = false) {
     saveTimer = null;
   }
   if (saving) await saving;
-  if (dirty || force) {
-    dirty = false;
-    await writeNow();
-  }
+  if (dirty || force) await writeNow();
 }
 
 export async function closeDatabase() {

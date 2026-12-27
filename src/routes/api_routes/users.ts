@@ -5,6 +5,7 @@ import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
 import { effectiveAvatar, getRoleInfoForUser, hasPermission, isAdmin, normalizePasswordInput, passwordConfirmProblem, passwordProblem, sessionFingerprint, stripSecrets } from "../../utils/authUtils.js";
 import { nextId, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
+import { isColleagueNameTaken, renameColleague, sameName } from "../../utils/colleagueRename.js";
 import { moveToRecycleBin } from "../../utils/contentUtils.js";
 
 const subRouter = express.Router();
@@ -234,35 +235,38 @@ subRouter.post("/manage_users", checkPermission("add-user"), (req: any, res) => 
     if (!target) return fail(res, 404, "کاربر یافت نشد");
     if (targetIsAdmin && !actorIsAdmin) return fail(res, 403, "شما مجاز به ویرایش اطلاعات مدیر کل نیستید");
     const { full_name, fullName, username, password, role_id, avatar_url } = req.body;
-    if (username !== undefined && String(username).trim()) {
-      const newUsername = String(username).trim();
-      if (isUsernameTaken(newUsername, { colleagueId: target.id })) {
-        return fail(res, 400, "این نام کاربری قبلا ثبت شده است.");
+    // Everything is checked first, so a refused form changes nothing.
+    const newUsername = String(username ?? "").trim() || target.username;
+    if (newUsername !== target.username && isUsernameTaken(newUsername, { colleagueId: target.id })) {
+      return fail(res, 400, "این نام کاربری قبلا ثبت شده است.");
+    }
+    const newName = String(full_name || fullName || "").trim() || target.full_name;
+    if (!sameName(newName, target.full_name) && isColleagueNameTaken(newName, target.id)) {
+      return fail(res, 400, "همکار دیگری با همین نام هست؛ برای اینکه کارتابل‌ها قاطی نشود نام متفاوتی بنویسید.");
+    }
+    const pw = password ? normalizePasswordInput(password) : "";
+    if (password) {
+      const problem = passwordProblem(pw, newUsername) || passwordConfirmProblem(req.body);
+      if (problem) return fail(res, 400, problem);
+    }
+    const newRole = role_id !== undefined && role_id !== "" ? toInt(role_id) : null;
+    if (newRole !== null && newRole != target.role_id) {
+      if (req.user.id == target.id) return fail(res, 400, "شما نمی‌توانید نقش خود را تغییر دهید");
+      if (roleGrantsAdmin(newRole) && !actorIsAdmin) {
+        return fail(res, 403, "فقط مدیر کل می‌تواند نقش مدیریتی اختصاص دهد.");
       }
-      target.username = newUsername;
+      target.role_id = newRole;
+    }
+    if (newUsername !== target.username || newName !== target.full_name) {
+      renameColleague(target, { full_name: newName, username: newUsername });
     }
     if (password) {
-      const pw = normalizePasswordInput(password);
-      const problem = passwordProblem(pw, target.username) || passwordConfirmProblem(req.body);
-      if (problem) return fail(res, 400, problem);
       target.passwordHash = bcrypt.hashSync(pw, 10);
       // Changing your own password keeps this browser signed in; other sessions of the account end.
       if (req.user && req.user.role_id !== "client" && req.user.id == target.id && req.session?.user) {
         req.session.user = { ...req.session.user, pw: sessionFingerprint(target) };
       }
     }
-    if (role_id !== undefined && role_id !== "") {
-      const newRole = toInt(role_id);
-      if (newRole !== null && newRole != target.role_id) {
-        if (req.user.id == target.id) return fail(res, 400, "شما نمی‌توانید نقش خود را تغییر دهید");
-        if (roleGrantsAdmin(newRole) && !actorIsAdmin) {
-          return fail(res, 403, "فقط مدیر کل می‌تواند نقش مدیریتی اختصاص دهد.");
-        }
-        target.role_id = newRole;
-      }
-    }
-    const name = String(full_name || fullName || "").trim();
-    if (name) target.full_name = name;
     if (avatar_url && safeUrl(avatar_url)) target.avatar_url = safeUrl(avatar_url);
     Object.assign(target, profileFields(req.body));
     saveDatabase();

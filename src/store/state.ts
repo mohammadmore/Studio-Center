@@ -30,6 +30,8 @@ export const outbox: any[] = [];
 // A single record holding the external-channel credentials. Kept out of
 // `settings` because settings are handed to every page.
 export const integrations: any[] = [];
+// A single record: the highest id ever given out in each table (see nextId and utils/ids.ts).
+export const id_counters: any[] = [];
 
 // Every persisted array, keyed by the name used in the stored snapshot.
 export const tables: Record<string, any[]> = {
@@ -59,7 +61,27 @@ export const tables: Record<string, any[]> = {
   snippets,
   outbox,
   integrations,
+  id_counters,
 };
+
+const tableNames = new Map<any[], string>(Object.entries(tables).map(([name, rows]) => [rows, name]));
+
+/** The stored name of one of the arrays above. */
+export function tableNameOf(rows: any[]) {
+  return tableNames.get(rows);
+}
+
+/** The highest id ever used in a table, also counting records deleted since. */
+export function lastIdOf(table: string) {
+  return Number(id_counters[0]?.[table]) || 0;
+}
+
+export function raiseLastId(table: string, id: unknown) {
+  const n = Math.floor(Number(id));
+  if (!Number.isFinite(n) || n <= lastIdOf(table)) return;
+  if (!id_counters[0]) id_counters.push({});
+  id_counters[0][table] = n;
+}
 
 export type Snapshot = Record<string, any>;
 

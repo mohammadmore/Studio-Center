@@ -12,6 +12,8 @@ import {
   roles,
   smartEventsBank,
 } from "../store/state.js";
+import { nextId } from "./helpers.js";
+import { renumberDeletedOrg } from "./ids.js";
 
 /** Content cards reference colleagues by id, username or full name; resolve them to ids. */
 export function resolveColleagueIds(refs: unknown): number[] {
@@ -137,24 +139,49 @@ export function moveToRecycleBin(table: string, data: any, title: string, user: 
   return id;
 }
 
-/** Puts a recycle-bin item back where it came from. Returns false if it was restored already. */
+const hasId = (rows: any[], id: unknown) => rows.some((x) => x.id == id);
+
+/**
+ * Puts a recycle-bin item back where it came from. Returns false if it was restored already.
+ * If its id belongs to another record by now (older data could reuse ids), the item comes back
+ * under a new id instead of being dropped.
+ */
 export function restoreBinItem(binItem: any) {
-  if (!binItem || binItem.restored) return false;
+  if (!binItem || binItem.restored || !binItem.data) return false;
   const target = RESTORE_TARGETS[binItem.table];
   if (!target) return false;
-  if (!target.some((x) => x.id === binItem.data?.id)) target.unshift(binItem.data);
-  // Deleting a collection also removed its sub-collections; bring them back too.
-  for (const col of binItem.related_collections || []) {
-    if (!collections.some((c) => c.id === col.id)) collections.push(col);
+  const oldId = binItem.data.id;
+  if (hasId(target, oldId)) {
+    if (binItem.table === "organizations") renumberDeletedOrg(binItem);
+    else binItem.data = { ...binItem.data, id: nextId(target) };
   }
+  const newId = binItem.data.id;
+  target.unshift(binItem.data);
+
+  // Deleting a collection also removed its sub-collections; bring them back too.
+  const colIds = new Map<unknown, unknown>();
+  if (binItem.table === "collections" && newId !== oldId) colIds.set(oldId, newId);
+  const relatedCols: any[] = binItem.related_collections || [];
+  for (const col of relatedCols) {
+    if (hasId(collections, col.id)) {
+      const id = nextId(collections);
+      colIds.set(col.id, id);
+      col.id = id;
+    }
+    collections.push(col);
+  }
+  for (const col of relatedCols) if (colIds.has(col.parent_id)) col.parent_id = colIds.get(col.parent_id);
+
   // Deleting an organisation or a collection also removed its content cards; bring them back too.
   for (const card of binItem.related_contents || []) {
-    if (!contents.some((c) => c.id === card.id)) contents.push(card);
+    if (colIds.has(card.collection_id)) card.collection_id = colIds.get(card.collection_id);
+    if (hasId(contents, card.id)) card.id = nextId(contents);
+    contents.push(card);
   }
   // Deleting a role moved its members to another role; give them their role back.
   if (binItem.table === "roles") {
     for (const c of colleagues) {
-      if ((binItem.moved_colleague_ids || []).includes(c.id)) c.role_id = binItem.data.id;
+      if ((binItem.moved_colleague_ids || []).includes(c.id)) c.role_id = newId;
     }
   }
   binItem.restored = true;
@@ -168,17 +195,25 @@ export function reDeleteBinItem(binItem: any) {
   const target = RESTORE_TARGETS[binItem.table];
   if (!target) return false;
   const idx = target.findIndex((x) => x.id === binItem.data?.id);
-  if (idx !== -1) {
-    binItem.data = target[idx];
-    target.splice(idx, 1);
+  // Deleted again in the meantime: it already has its own, newer entry in the bin.
+  if (idx === -1) return false;
+  binItem.data = target[idx];
+  target.splice(idx, 1);
+  // What goes back into the bin is each record as it is now, with the edits made since.
+  const takeOut = (rows: any[], wanted: (x: any) => boolean) => {
+    const out: any[] = [];
+    for (let i = rows.length - 1; i >= 0; i--) if (wanted(rows[i])) out.unshift(...rows.splice(i, 1));
+    return out;
+  };
+  if (binItem.related_collections) {
+    const ids = new Set(binItem.related_collections.map((c: any) => c.id));
+    binItem.related_collections = takeOut(collections, (c) => ids.has(c.id));
   }
-  const relatedColIds = new Set((binItem.related_collections || []).map((c: any) => c.id));
-  for (let i = collections.length - 1; i >= 0; i--) {
-    if (relatedColIds.has(collections[i].id)) collections.splice(i, 1);
-  }
-  const relatedIds = new Set((binItem.related_contents || []).map((c: any) => c.id));
-  for (let i = contents.length - 1; i >= 0; i--) {
-    if (relatedIds.has(contents[i].id)) contents.splice(i, 1);
+  if (binItem.related_contents) {
+    const ids = new Set(binItem.related_contents.map((c: any) => c.id));
+    // Cards added to a brand after it was restored go with it as well.
+    const orgId = binItem.table === "organizations" ? binItem.data.id : null;
+    binItem.related_contents = takeOut(contents, (c) => ids.has(c.id) || (orgId !== null && c.org_id == orgId));
   }
   binItem.restored = false;
   return true;

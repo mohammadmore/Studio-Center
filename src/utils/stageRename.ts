@@ -60,6 +60,12 @@ export function renameStageEverywhere(oldName: string, newName: string) {
       renameKeys(item.data.defaults.stage_owners);
     }
   }
-  for (const op of batch_operations) (Array.isArray(op?.previous_states) ? op.previous_states : []).forEach(renameCard);
+  for (const op of batch_operations) {
+    for (const list of [op?.previous_states, op?.redo_states]) (Array.isArray(list) ? list : []).forEach(renameCard);
+    for (const change of Array.isArray(op?.changes) ? op.changes : []) {
+      renameCard(change.before);
+      renameCard(change.after);
+    }
+  }
   return cards;
 }

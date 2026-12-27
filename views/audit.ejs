@@ -197,7 +197,9 @@
                             ${escapeHtml(item.description)}
                             ${(() => {
                                 let titles = [];
-                                if (item.previous_states && Array.isArray(item.previous_states)) {
+                                if (Array.isArray(item.changes)) {
+                                    titles = item.changes.map(c => c.title || c.id).filter(Boolean);
+                                } else if (item.previous_states && Array.isArray(item.previous_states)) {
                                     titles = item.previous_states.map(s => s.title || s.item_title || s.invoice_number || s.id).filter(Boolean);
                                 } else if (item.item_titles && Array.isArray(item.item_titles)) {
                                     titles = item.item_titles;

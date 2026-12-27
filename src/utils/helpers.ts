@@ -1,13 +1,23 @@
 import * as jalaali from "jalaali-js";
+import { lastIdOf, raiseLastId, tableNameOf } from "../store/state.js";
 
-/** Next numeric id for a collection (no spread, so it works for any array size). */
+/**
+ * Next numeric id for a collection (no spread, so it works for any array size). An id of a
+ * stored table is never given out twice, even after its record was deleted: invoices, requests
+ * and the recycle bin still refer to it, and a new brand with a deleted brand's id would see
+ * the old one's documents.
+ */
 export function nextId(items: any[]) {
   let max = 0;
   for (const item of items) {
     const id = Number(item?.id);
     if (Number.isFinite(id) && id > max) max = id;
   }
-  return Math.floor(max) + 1;
+  const table = tableNameOf(items);
+  if (table) max = Math.max(max, lastIdOf(table));
+  const next = Math.floor(max) + 1;
+  if (table) raiseLastId(table, next);
+  return next;
 }
 
 export function toLatinDigits(value: unknown) {

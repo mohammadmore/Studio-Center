@@ -12,7 +12,7 @@ import {
 } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
-import { hasPermission, isAdmin } from "../../utils/authUtils.js";
+import { getRoleInfoForUser, hasPermission, isAdmin } from "../../utils/authUtils.js";
 import { addAuditLog, addNotification, logContentActivity } from "../../utils/logger.js";
 import {
   addDaysToJalali,
@@ -32,6 +32,7 @@ import {
   resolveColleagueIds,
   restoreBinItem,
 } from "../../utils/contentUtils.js";
+import { recordCardEdit, replayCardEdit } from "../../utils/editHistory.js";
 import { emitToStaff } from "../../utils/socket.js";
 import {
   assignmentWarnings,
@@ -265,19 +266,11 @@ subRouter.post("/add_content", checkPermission(CONTENT_PERMS), (req: any, res) =
     if (blockedForClient(req, card, status)) {
       return res.status(400).json({ status: "error", message: SEND_TO_CLIENT_BLOCKED });
     }
-    batch_operations.unshift({
-      id: "batch_" + Date.now(),
-      type: "batch_edit",
-      title: "تغییر وضعیت محتوا",
-      description: `وضعیت "${card.title}" از ${card.status || "ورودی خام"} به ${status} تغییر یافت.`,
-      previous_states: [JSON.parse(JSON.stringify(card))],
-      user: actorName(req),
-      timestamp: new Date().toISOString(),
-      is_undone: false,
-    });
+    const before = JSON.parse(JSON.stringify(card));
     logContentActivity(card, req, `وضعیت را از ${card.status || "raw"} به ${status} تغییر داد`);
     notifyStatusChange(card, status);
     card.status = status;
+    recordCardEdit(actorName(req), "تغییر وضعیت محتوا", `وضعیت "${card.title}" از ${before.status || "ورودی خام"} به ${status} تغییر یافت.`, [before]);
     saveDatabase();
     emitToStaff("content_updated", { contentId: card.id, card });
     return res.json({ status: "success" });
@@ -651,8 +644,26 @@ subRouter.post(
   },
 );
 
-subRouter.get("/recycle_bin", checkPermission("recycle_bin"), (req, res) => {
-  res.json({ status: "success", data: recycle_bin });
+/**
+ * Deleting for good needs the recycle-bin permission itself. The "audit" permission (reports on
+ * what people did) opens the bin and may bring something back, but destroys nothing.
+ */
+function canPurge(user: any) {
+  return isAdmin(user) || getRoleInfoForUser(user).permissions.includes("recycle_bin");
+}
+
+// Only what the page shows: the deleted records themselves hold password hashes, two-step keys...
+subRouter.get("/recycle_bin", checkPermission("recycle_bin"), (req: any, res) => {
+  const data = recycle_bin.map((b) => ({
+    id: b.id,
+    table: b.table,
+    item_title: b.item_title,
+    deleted_at: b.deleted_at,
+    deleted_by: typeof b.deleted_by === "object" && b.deleted_by ? b.deleted_by.username || b.deleted_by.full_name || "سیستم" : b.deleted_by,
+    restored: !!b.restored,
+    restored_at: b.restored_at,
+  }));
+  res.json({ status: "success", data, can_purge: canPurge(req.user) });
 });
 
 subRouter.post("/recycle_bin", (req: any, res) => {
@@ -680,7 +691,7 @@ subRouter.post("/recycle_bin", (req: any, res) => {
     return res.json({ status: "success", message: "مجدداً به سطل زباله منتقل شد" });
   }
   if (action === "delete_permanent") {
-    if (!isManager) return forbidden(res);
+    if (!canPurge(req.user)) return forbidden(res);
     recycle_bin.splice(recycle_bin.indexOf(binItem), 1);
     saveDatabase();
     return res.json({ status: "success", message: "برای همیشه حذف شد" });
@@ -1013,29 +1024,20 @@ subRouter.post("/batch_edit_contents", checkPermission(["depot", "calendar"]), (
   }
 
   if (updatedCount > 0) {
-    batch_operations.unshift(
-      action === "delete"
-        ? {
-            id: batchId,
-            type: "batch_delete",
-            title: "حذف گروهی",
-            description: `تعداد ${updatedCount} محتوا حذف گروهی شدند.`,
-            deleted_bin_ids: deletedBinIds,
-            user: username,
-            timestamp: new Date().toISOString(),
-            is_undone: false,
-          }
-        : {
-            id: batchId,
-            type: "batch_edit",
-            title: "ویرایش گروهی",
-            description: `تعداد ${updatedCount} محتوا ویرایش گروهی شدند.`,
-            previous_states: previousStates,
-            user: username,
-            timestamp: new Date().toISOString(),
-            is_undone: false,
-          },
-    );
+    if (action === "delete") {
+      batch_operations.unshift({
+        id: batchId,
+        type: "batch_delete",
+        title: "حذف گروهی",
+        description: `تعداد ${updatedCount} محتوا حذف گروهی شدند.`,
+        deleted_bin_ids: deletedBinIds,
+        user: username,
+        timestamp: new Date().toISOString(),
+        is_undone: false,
+      });
+    } else {
+      recordCardEdit(username, "ویرایش گروهی", `تعداد ${updatedCount} محتوا ویرایش گروهی شدند.`, previousStates);
+    }
     if (batch_operations.length > 500) batch_operations.splice(500);
   }
   saveDatabase();
@@ -1167,6 +1169,35 @@ subRouter.get("/get_batch_operations", (req: any, res) => {
   res.json({ status: "success", data });
 });
 
+/** True for a record made after an import: it only shares the id of an imported one deleted since. */
+function madeAfter(item: any, operation: any) {
+  return Date.parse(item?.created_at || "") > Date.parse(operation.timestamp || "") + 60_000;
+}
+
+/**
+ * Undoes / redoes a card edit and returns the message for the user; when there was nothing
+ * left to change it answers with the reason itself and returns null.
+ */
+function replayEdit(req: any, res: any, operation: any, direction: "undo" | "redo") {
+  const r = replayCardEdit(operation, direction);
+  const num = (n: number) => n.toLocaleString("fa-IR");
+  if (!r.changed.length) {
+    res.status(400).json({
+      status: "error",
+      message: r.kept
+        ? "این مورد بعداً دوباره تغییر کرده است؛ برای از دست نرفتن تغییرات جدیدتر، چیزی عوض نشد."
+        : "محتوای این عملیات دیگر وجود ندارد.",
+    });
+    return null;
+  }
+  for (const card of r.changed) {
+    logContentActivity(card, req, `${direction === "undo" ? "لغو کرد" : "دوباره انجام داد"}: ${operation.title}`);
+    emitToStaff("content_updated", { contentId: card.id, card });
+  }
+  const done = direction === "undo" ? "عملیات با موفقیت لغو شد" : "عملیات دوباره اعمال شد";
+  return r.kept ? `${done}؛ در ${num(r.kept)} محتوا، بخش‌هایی که بعداً تغییر کرده بود دست نخورد` : done;
+}
+
 subRouter.post("/undo_batch_operation", (req: any, res) => {
   const operation = batch_operations.find((op) => op.id === req.body.batch_id);
   if (!operation) return res.status(404).json({ status: "error", message: "عملیات یافت نشد" });
@@ -1176,6 +1207,7 @@ subRouter.post("/undo_batch_operation", (req: any, res) => {
   if (operation.is_undone) {
     return res.status(400).json({ status: "error", message: "این عملیات قبلاً لغو شده است" });
   }
+  let message: string | null = "عملیات با موفقیت لغو شد";
   if (operation.type === "batch_delete") {
     for (const binId of operation.deleted_bin_ids || []) {
       restoreBinItem(recycle_bin.find((b) => b.id === binId));
@@ -1184,7 +1216,7 @@ subRouter.post("/undo_batch_operation", (req: any, res) => {
     operation.undo_bin_ids = [];
     for (const itemId of operation.item_ids || []) {
       const idx = contents.findIndex((c) => c.id === itemId);
-      if (idx === -1) continue;
+      if (idx === -1 || madeAfter(contents[idx], operation)) continue;
       operation.undo_bin_ids.push(
         moveToRecycleBin("contents", contents[idx], contents[idx].title || "محتوای بدون عنوان", req.user),
       );
@@ -1196,7 +1228,7 @@ subRouter.post("/undo_batch_operation", (req: any, res) => {
     operation.undo_bin_ids = [];
     for (const itemId of operation.item_ids || []) {
       const idx = target.findIndex((x) => x.id === itemId);
-      if (idx === -1) continue;
+      if (idx === -1 || madeAfter(target[idx], operation)) continue;
       const item = target[idx];
       operation.undo_bin_ids.push(
         moveToRecycleBin(operation.table, item, item.title || item.org_name || item.name || item.asset_name || "مورد", req.user),
@@ -1204,20 +1236,14 @@ subRouter.post("/undo_batch_operation", (req: any, res) => {
       target.splice(idx, 1);
     }
   } else if (operation.type === "batch_edit") {
-    // Remember the current values so the change can be re-applied (redo).
-    operation.redo_states = [];
-    for (const prevState of operation.previous_states || []) {
-      const idx = contents.findIndex((c) => c.id === prevState?.id);
-      if (idx === -1) continue;
-      operation.redo_states.push(JSON.parse(JSON.stringify(contents[idx])));
-      contents[idx] = { ...prevState };
-    }
+    message = replayEdit(req, res, operation, "undo");
+    if (!message) return;
   } else {
     return res.status(400).json({ status: "error", message: "نوع عملیات برای لغو پشتیبانی نمی‌شود" });
   }
   operation.is_undone = true;
   saveDatabase();
-  res.json({ status: "success", message: "عملیات با موفقیت لغو شد" });
+  res.json({ status: "success", message });
 });
 
 subRouter.post("/redo_batch_operation", (req: any, res) => {
@@ -1229,6 +1255,7 @@ subRouter.post("/redo_batch_operation", (req: any, res) => {
   if (!operation.is_undone) {
     return res.status(400).json({ status: "error", message: "این عملیات لغو نشده است" });
   }
+  let message: string | null = "عملیات دوباره اعمال شد";
   if (operation.type === "batch_delete") {
     for (const binId of operation.deleted_bin_ids || []) {
       reDeleteBinItem(recycle_bin.find((b) => b.id === binId));
@@ -1238,19 +1265,14 @@ subRouter.post("/redo_batch_operation", (req: any, res) => {
       restoreBinItem(recycle_bin.find((b) => b.id === binId));
     }
   } else if (operation.type === "batch_edit") {
-    if (!Array.isArray(operation.redo_states)) {
-      return res.status(400).json({ status: "error", message: "اطلاعات لازم برای انجام مجدد موجود نیست" });
-    }
-    for (const state of operation.redo_states) {
-      const idx = contents.findIndex((c) => c.id === state?.id);
-      if (idx !== -1) contents[idx] = { ...state };
-    }
+    message = replayEdit(req, res, operation, "redo");
+    if (!message) return;
   } else {
     return res.status(400).json({ status: "error", message: "نوع عملیات پشتیبانی نمی‌شود" });
   }
   operation.is_undone = false;
   saveDatabase();
-  res.json({ status: "success", message: "عملیات دوباره اعمال شد" });
+  res.json({ status: "success", message });
 });
 
 subRouter.post("/contents/:id/comments", (req: any, res) => {

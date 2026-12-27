@@ -20,7 +20,12 @@ export function createJsonDriver(file: string, dataDir: string): StorageDriver {
     const stamp = new Date().toISOString().slice(0, 13).replace(/[-:T]/g, "");
     const target = path.join(backupDir, `db-${stamp}.json`);
     // One backup per hour is plenty; the newest file of the hour is overwritten.
-    await fs.promises.copyFile(file, target);
+    try {
+      await fs.promises.copyFile(file, target);
+    } catch (e) {
+      await fs.promises.rm(target, { force: true }).catch(() => {});
+      throw e;
+    }
     const all = (await fs.promises.readdir(backupDir))
       .filter((f) => /^db-\d+\.json$/.test(f))
       .sort();
@@ -50,15 +55,22 @@ export function createJsonDriver(file: string, dataDir: string): StorageDriver {
       await fs.promises.mkdir(dir, { recursive: true });
       // Unique per write: two overlapping saves (e.g. on shutdown) never share a temp file.
       const tmp = `${file}.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.tmp`;
-      const handle = await fs.promises.open(tmp, "w");
       try {
-        await handle.writeFile(JSON.stringify(data));
-        await handle.sync();
-      } finally {
-        await handle.close();
+        const handle = await fs.promises.open(tmp, "w");
+        try {
+          await handle.writeFile(JSON.stringify(data));
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        // The hourly copy is an extra: having no room for it must not stop the save itself.
+        await rotateBackups().catch((e) => console.error("Hourly copy of the database failed:", e));
+        await fs.promises.rename(tmp, file);
+      } catch (e) {
+        // A half-written file would keep the disk full.
+        await fs.promises.rm(tmp, { force: true }).catch(() => {});
+        throw e;
       }
-      await rotateBackups();
-      await fs.promises.rename(tmp, file);
     },
   };
 }

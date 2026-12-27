@@ -2,6 +2,7 @@ import { audit_logs, notifications } from "../store/state.js";
 import { nextId } from "./helpers.js";
 import { emitNotification } from "./socket.js";
 import { dispatchExternal } from "./notifiers.js";
+import { whenStored } from "../store/db.js";
 
 const MAX_AUDIT_LOGS = 1000;
 const MAX_NOTIFICATIONS = 1000;
@@ -93,7 +94,8 @@ export function addNotification(
   };
   notifications.push(notification);
   emitNotification(notification);
-  dispatchExternal(notification);
+  // SMS, email and messengers wait until the change they tell about is stored.
+  whenStored(() => dispatchExternal(notification));
   if (notifications.length > MAX_NOTIFICATIONS) {
     notifications.splice(0, notifications.length - MAX_NOTIFICATIONS);
   }

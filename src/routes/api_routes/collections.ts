@@ -13,6 +13,7 @@ import { hasPermission, normalizePasswordInput, passwordConfirmProblem, password
 import { nextId, safeColor, safeUrl, toInt } from "../../utils/helpers.js";
 import { findOrgByRef, moveToRecycleBin, recordBulkAdd } from "../../utils/contentUtils.js";
 import { isUsernameTaken } from "./users.js";
+import { clientView } from "./client.js";
 import { cleanCollectionDefaults, effectiveCollectionDefaults } from "../../utils/collectionDefaults.js";
 
 const subRouter = express.Router();
@@ -395,12 +396,8 @@ subRouter.get("/get_org_report", checkPermission("reports", { allowClients: true
     return res.json({ status: "error", message: "Organization not found" });
   let orgContents = contents
     .filter((c) => c.org_id == org_id)
-    .map((c) => {
-      if (!isClient(req)) return { ...c };
-      // Internal notes and history stay inside the studio.
-      const { activity_log, version_history, comments, ...rest } = c;
-      return rest;
-    });
+    // Internal notes, stage plans and history stay inside the studio.
+    .map((c) => (isClient(req) ? clientView(c) : { ...c }));
   if (col_id) {
     orgContents = orgContents.filter((c) => c.collection_id == col_id);
   }

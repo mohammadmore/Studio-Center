@@ -1,7 +1,7 @@
 import express from "express";
 import { decryptSecret, encryptSecret } from "../../utils/secrets.js";
 import { backupHealth, backupPath, createBackup, listBackups, mirrorUploads, readBackup } from "../../utils/backups.js";
-import { applySnapshot } from "../../store/state.js";
+import { applyBackup } from "../../utils/ids.js";
 import { isAdmin } from "../../utils/authUtils.js";
 import { addAuditLog } from "../../utils/logger.js";
 import { colleagues, contents, organizations, roles, settings, tokens } from "../../store/state.js";
@@ -415,7 +415,7 @@ subRouter.post("/backups/restore", adminOnly, (req: any, res) => {
     console.error("Pre-restore backup failed:", e);
     return res.status(500).json({ status: "error", message: "پشتیبان از وضعیت فعلی ساخته نشد، پس بازگردانی انجام نشد (احتمالاً فضای هاست کم است)." });
   }
-  applySnapshot(payload.data);
+  applyBackup(payload.data);
   saveDatabase();
   addAuditLog(req.user.username, `بازگردانی داده‌ها از پشتیبان ${name} (نسخه‌ی قبل از بازگردانی: ${safety.name})`, req.ip);
   res.json({ status: "success", message: "داده‌ها بازگردانی شد", data: { safety_backup: safety.name } });
