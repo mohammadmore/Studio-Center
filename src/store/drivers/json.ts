@@ -19,7 +19,9 @@ export function createJsonDriver(file: string, dataDir: string): StorageDriver {
     await fs.promises.mkdir(backupDir, { recursive: true });
     const stamp = new Date().toISOString().slice(0, 13).replace(/[-:T]/g, "");
     const target = path.join(backupDir, `db-${stamp}.json`);
-    // One backup per hour is plenty; the newest file of the hour is overwritten.
+    // One backup per hour is plenty: the state at the first save of the hour. (Copying the
+    // whole file again on every save made each one slower.)
+    if (fs.existsSync(target)) return;
     try {
       await fs.promises.copyFile(file, target);
     } catch (e) {
@@ -52,13 +54,14 @@ export function createJsonDriver(file: string, dataDir: string): StorageDriver {
       }
     },
     async save(data) {
+      const text = JSON.stringify(data);
       await fs.promises.mkdir(dir, { recursive: true });
       // Unique per write: two overlapping saves (e.g. on shutdown) never share a temp file.
       const tmp = `${file}.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.tmp`;
       try {
         const handle = await fs.promises.open(tmp, "w");
         try {
-          await handle.writeFile(JSON.stringify(data));
+          await handle.writeFile(text);
           await handle.sync();
         } finally {
           await handle.close();

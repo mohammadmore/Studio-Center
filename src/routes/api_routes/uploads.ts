@@ -5,6 +5,7 @@ import path from "path";
 import { config } from "../../config.js";
 import { getBlobStore } from "../../store/db.js";
 import { extensionOf, isSafeFileName, mimeForFile, randomFileName, UPLOAD_EXTENSIONS } from "../../utils/files.js";
+import { uploadSpaceProblem } from "../../utils/uploadCleanup.js";
 import { clientOrgId, isClient } from "../../middleware/auth.js";
 import { rememberClientUpload, shareLink } from "../../utils/fileAccess.js";
 
@@ -73,7 +74,7 @@ export function cleanupStaleUploads(now = Date.now()) {
   }
 }
 
-subRouter.post("/upload_init", (req: any, res) => {
+subRouter.post("/upload_init", async (req: any, res) => {
   const name = String(req.body.name || "").slice(0, 200);
   const size = Number(req.body.size);
   const ext = extensionOf(name);
@@ -89,6 +90,8 @@ subRouter.post("/upload_init", (req: any, res) => {
       message: `حداکثر حجم مجاز ${Math.round(MAX_BYTES / 1024 / 1024).toLocaleString("fa-IR")} مگابایت است`,
     });
   }
+  const noRoom = await uploadSpaceProblem(size);
+  if (noRoom) return res.status(507).json({ status: "error", message: noRoom });
   const id = crypto.randomBytes(12).toString("hex");
   const file = path.join(tmpDir(), `${id}.part`);
   fs.writeFileSync(file, "");

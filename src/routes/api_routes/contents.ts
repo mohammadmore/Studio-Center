@@ -163,7 +163,10 @@ subRouter.get("/get_my_projects", (req: any, res) => {
   const map = orgMap();
   const myProjects = contents
     .filter((c) => cardColleagueIds(c).includes(Number(user.id)) || c.project_manager === user.username)
-    .map((c) => withOrg(c, map));
+    .map((c) => {
+      const { activity_log, version_history, ...rest } = withOrg(c, map);
+      return { ...rest, history_lazy: true };
+    });
   res.json({ status: "success", data: myProjects });
 });
 
@@ -1209,7 +1212,7 @@ subRouter.post("/update_content_details", (req: any, res) => {
       old_value: card.caption,
       new_value: caption,
       user: req.user.username,
-      avatar: req.account?.avatar_url || "/assets/images/default-avatar.png",
+      avatar: req.account?.avatar_url || "",
       timestamp: new Date().toISOString(),
     });
     if (card.version_history.length > 50) card.version_history.splice(0, card.version_history.length - 50);
@@ -1402,7 +1405,7 @@ subRouter.post("/contents/:id/comments", (req: any, res) => {
   const comment = {
     id: Date.now() + Math.random(),
     user: req.user.username,
-    avatar: req.account?.avatar_url || "/assets/images/default-avatar.png",
+    avatar: req.account?.avatar_url || "",
     text,
     full_name: req.account?.full_name || req.user.username,
     mentions: Array.isArray(req.body.mentions) ? req.body.mentions.slice(0, 50) : [],
@@ -1460,7 +1463,7 @@ subRouter.post("/contents/:id/attachments", (req: any, res) => {
     name: String(name || "فایل").slice(0, 200),
     url: url.trim(),
     uploader: req.user.username,
-    avatar: req.account?.avatar_url || "/assets/images/default-avatar.png",
+    avatar: req.account?.avatar_url || "",
     timestamp: new Date().toISOString(),
   };
   card.attachments.push(attachment);

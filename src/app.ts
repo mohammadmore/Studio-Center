@@ -298,7 +298,7 @@ export function createApp() {
   // Fresh data for every request (another process may have changed it), and every change
   // under the shared write lock, stored before the response is sent (see store/db.ts).
   app.use(async (req: any, res: any, next) => {
-    const write = !["GET", "HEAD", "OPTIONS"].includes(req.method) && !/^\/api\/upload_/.test(req.path);
+    const write = !["GET", "HEAD", "OPTIONS"].includes(req.method) && !/^\/api\/(upload_|fetch_live_stats\b|backups\/uploads\b)/.test(req.path);
     try {
       if (!write) {
         await syncFromStorage();

@@ -16,7 +16,7 @@ import {
   recycle_bin,
   roles,
   settings,
-  snapshotState,
+  liveState,
 } from "./state.js";
 import { sanitizeIcon, safeColor, safeUrl } from "../utils/helpers.js";
 import { encryptSecret, isEncrypted } from "../utils/secrets.js";
@@ -307,7 +307,7 @@ async function writeNow() {
   try {
     tidyAll();
     syncIdCounters();
-    await driver.save(snapshotState());
+    await driver.save(liveState());
   } catch (e) {
     // Still not stored: the next write has to include it.
     dirty = true;

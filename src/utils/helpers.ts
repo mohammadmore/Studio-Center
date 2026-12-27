@@ -154,3 +154,21 @@ export function noEmoji(v: unknown): string {
     .replace(/\s{2,}/g, " ")
     .trim();
 }
+
+/** Same rules as searchNorm in center/assets/js/core.js: ي/ی, ك/ک, Persian/Latin digits, spaces and half-spaces. */
+export function searchNorm(value: unknown) {
+  return String(value ?? "").toLowerCase()
+    .replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[ۀة]/g, "ه").replace(/[أإآ]/g, "ا")
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[\s\u200c-\u200f()[\]{}«»"'`،,.:;!?؟\-_/\\|#*+=<>~^&%$@]+/g, "");
+}
+
+/** Does the value contain the typed words, in any order? */
+export function searchMatch(value: unknown, term: string) {
+  const hay = searchNorm(value);
+  if (!hay) return false;
+  const words = term.split(/\s+/).map(searchNorm).filter(Boolean);
+  return words.length > 0 && words.every((w) => hay.includes(w));
+}

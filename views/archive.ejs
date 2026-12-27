@@ -203,7 +203,7 @@
                 
                 const filtered = archivedContents.filter(item => {
                     const text = (item.title + ' ' + (item.org_name || '')).toLowerCase();
-                    let matchesTerm = text.includes(term);
+                    let matchesTerm = window.asvaSearchMatch(text, term);
                     let matchesOrg = orgFilter === "" || (item.org_name && item.org_name.toLowerCase() === orgFilter);
                     let matchesType = typeFilter === "" || (item.content_type || '') === typeFilter;
                     let matchesPlatform = platformFilter === "" || (item.publish_platforms || []).includes(platformFilter);

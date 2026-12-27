@@ -146,7 +146,14 @@ export function uploadsMirrorState(): { at?: string; files?: number; skipped_for
  * (each has its own random name), so only new ones are copied, and files deleted from the
  * panel stay in the copy. Stops before the disk gets too full and tells the admins.
  */
-export function mirrorUploads(force = false) {
+let mirroring: Promise<any> | null = null;
+export function mirrorUploads(force = false): Promise<any> {
+  // One run at a time; files are copied in the background, so the app keeps answering.
+  mirroring ??= copyUploads(force).finally(() => (mirroring = null));
+  return mirroring;
+}
+
+async function copyUploads(force: boolean) {
   const src = localUploadsDir();
   if (!src || !fs.existsSync(src)) return null; // Nothing stored on this disk.
   const last = uploadsMirrorState();
@@ -155,15 +162,16 @@ export function mirrorUploads(force = false) {
   fs.mkdirSync(dest, { recursive: true, mode: 0o700 });
   let copied = 0;
   let skipped = 0;
-  for (const name of fs.readdirSync(src)) {
+  for (const name of await fs.promises.readdir(src)) {
     if (name.endsWith(".tmp")) continue;
     const from = path.join(src, name);
     const to = path.join(dest, name);
     let st: fs.Stats;
     try {
-      st = fs.statSync(from);
+      st = await fs.promises.stat(from);
       if (!st.isFile()) continue;
-      if (fs.existsSync(to) && fs.statSync(to).size === st.size) continue;
+      const there = await fs.promises.stat(to).catch(() => null);
+      if (there && there.size === st.size) continue;
     } catch {
       continue;
     }
@@ -173,7 +181,7 @@ export function mirrorUploads(force = false) {
       continue;
     }
     try {
-      fs.copyFileSync(from, to);
+      await fs.promises.copyFile(from, to);
       copied++;
     } catch (e) {
       console.error("Copying an upload into the backup failed:", e);

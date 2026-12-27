@@ -78,7 +78,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Cleans one card in place; returns true if anything changed. */
 export function tidyCard(card: any) {
   if (!card || typeof card !== "object") return false;
-  const before = JSON.stringify(card);
+  // The history (most of a card's size) is never touched here, so it is left out of the comparison.
+  const text = () => JSON.stringify({ ...card, activity_log: undefined, version_history: undefined });
+  const before = text();
   for (const f of ["title", "content_type", "project_manager", "status", "publish_time"]) {
     if (typeof card[f] === "string") card[f] = clean(card[f]);
   }
@@ -127,7 +129,7 @@ export function tidyCard(card: any) {
     const m = /^(\d{1,2}):(\d{2})/.exec(toLatinDigits(card.publish_time));
     if (m) card.publish_time = `${m[1].padStart(2, "0")}:${m[2]}`;
   }
-  return JSON.stringify(card) !== before;
+  return text() !== before;
 }
 
 /** Cleans every stored name and choice; returns true if anything changed. */

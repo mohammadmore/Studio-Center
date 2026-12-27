@@ -228,7 +228,7 @@
             const cards = document.querySelectorAll('#orgsList .org-card');
             cards.forEach(card => {
                 const text = card.innerText.toLowerCase();
-                card.style.display = text.includes(query) ? 'flex' : 'none';
+                card.style.display = window.asvaSearchMatch(text, query) ? 'flex' : 'none';
             });
         }
 

@@ -1809,7 +1809,7 @@ window.filterTeam = function() {
     const items = document.querySelectorAll('.team-checkbox-item');
     Array.from(items).forEach(item => {
         const name = item.querySelector('.team-name').innerText.toLowerCase();
-        if (name.includes(term)) {
+        if (window.asvaSearchMatch(name, term)) {
             item.style.display = 'flex';
         } else {
             item.style.display = 'none';

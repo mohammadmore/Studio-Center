@@ -221,7 +221,7 @@
             const cards = document.querySelectorAll('.template-card');
             cards.forEach(card => {
                 const title = card.getAttribute('data-title').toLowerCase();
-                if(title.includes(query)) card.style.display = 'flex';
+                if(window.asvaSearchMatch(title, query)) card.style.display = 'flex';
                 else card.style.display = 'none';
             });
         }

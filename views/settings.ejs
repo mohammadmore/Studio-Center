@@ -1739,6 +1739,7 @@
                 <span><i class=ai data-ic=image></i> فایل‌های آپلودشده: ${up.remote ? 'روی سرویس ابری نگه‌داری می‌شوند' : (up.at ? `آخرین کپی ${escapeHtml(when(up.at))} — ${faNum(up.files || 0)} فایل` : 'هنوز کپی نشده')}${up.skipped_for_space ? ` <b style="color:var(--error-color)">(${faNum(up.skipped_for_space)} فایل به دلیل کمبود فضا کپی نشد)</b>` : ''}${h.free_bytes != null ? ` — فضای خالی: ${escapeHtml(faNum(fmtSize(h.free_bytes)))}` : ''}</span>
                 ${up.remote ? '' : '<button type="button" class="btn-outline" id="uploadsBackupBtn" onclick="backupUploadsNow()" style="padding:6px 12px;"><i class=ai data-ic=save></i> کپی فایل‌ها الان</button>'}
             </div>`;
+        loadStorageUsage(fmtSize, faNum);
         document.getElementById('backupList').innerHTML = list.length
             ? '<div style="display:flex; flex-direction:column; gap:6px;">' + list.map((b, i) => `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; background:var(--card-bg); border:1px solid var(--border-color); border-radius:10px; flex-wrap:wrap;">
@@ -1749,6 +1750,23 @@
                     </span>
                 </div>`).join('') + '</div>'
             : '<div style="color:var(--text-gray); font-size:0.9rem;">هنوز پشتیبانی ساخته نشده است؛ اولین پشتیبان خودکار حداکثر یک ساعت بعد از راه‌اندازی ساخته می‌شود.</div>';
+    }
+    async function loadStorageUsage(fmtSize, faNum) {
+        const res = await window.api('/api/storage_usage', undefined, { quiet: true });
+        const u = res && res.data;
+        const box = document.getElementById('backupHealth');
+        if (!u || u.remote || !box) return;
+        const old = document.getElementById('storageUsage');
+        if (old) old.remove();
+        box.insertAdjacentHTML('beforeend', `<div id="storageUsage" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.88rem; padding:8px 12px; margin-top:8px; background:var(--card-bg); border:1px solid var(--border-color); border-radius:10px;">
+            <span>حجم فایل‌ها: ${faNum(fmtSize(u.bytes))} در ${faNum(u.files)} فایل${u.quota_bytes ? ' از سهمیه‌ی ' + faNum(fmtSize(u.quota_bytes)) : ''}${u.free_bytes ? ' — فضای خالی هاست: ' + faNum(fmtSize(u.free_bytes)) : ''}${u.unused_files ? '<br>بی‌استفاده (در هیچ محتوا یا سندی نیست): ' + faNum(u.unused_files) + ' فایل، ' + faNum(fmtSize(u.unused_bytes)) : ''}</span>
+            ${u.unused_files ? '<button type="button" class="btn-outline" onclick="cleanUnusedFiles()" style="padding:6px 12px;">پاک کردن بی‌استفاده‌ها</button>' : ''}
+        </div>`);
+    }
+    async function cleanUnusedFiles() {
+        if (!(await window.customConfirm('فایل‌هایی که در هیچ محتوا، سند یا سطل زباله‌ای نیستند کنار گذاشته می‌شوند و ۳۰ روز بعد برای همیشه پاک می‌شوند. ادامه می‌دهید؟'))) return;
+        const res = await window.api('/api/storage_cleanup', {}, { success: 'انجام شد' });
+        if (res) loadBackups();
     }
     async function createBackupNow() {
         const btn = document.getElementById('backupNowBtn');

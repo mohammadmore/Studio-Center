@@ -364,8 +364,8 @@
             if (searchVal) {
                 // Search covers everything below the current folder (or every collection at the top level).
                 const scope = currentFolderId ? window.getAllDescendantCollectionIds(currentFolderId).filter(id => id !== currentFolderId) : null;
-                folders = (collectionsList || []).filter(c => isVisibleCol(c) && (!scope || scope.includes(c.id)) && String(c.title || '').toLowerCase().includes(searchVal));
-                items = currentFolderId ? contentsUnder(currentFolderId).filter(c => String(c.title || '').toLowerCase().includes(searchVal) || String(c.caption || '').toLowerCase().includes(searchVal)) : [];
+                folders = (collectionsList || []).filter(c => isVisibleCol(c) && (!scope || scope.includes(c.id)) && window.asvaSearchMatch(c.title || '', searchVal));
+                items = currentFolderId ? contentsUnder(currentFolderId).filter(c => window.asvaSearchMatch((c.title || '') + ' ' + (c.caption || ''), searchVal)) : [];
             } else {
                 folders = childFolders(currentFolderId);
                 items = currentFolderId ? allContents.filter(c => c.collection_id == currentFolderId) : [];
@@ -799,7 +799,7 @@ window.filterTeam = function() {
     const items = document.querySelectorAll('.team-checkbox-item');
     Array.from(items).forEach(item => {
         const name = item.querySelector('.team-name').innerText.toLowerCase();
-        if (name.includes(term)) {
+        if (window.asvaSearchMatch(name, term)) {
             item.style.display = 'flex';
         } else {
             item.style.display = 'none';

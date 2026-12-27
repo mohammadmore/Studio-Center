@@ -41,6 +41,11 @@ export function initSocket(server: any) {
 
 /** Broadcasts a content change to logged-in studio staff only. */
 export function emitToStaff(event: string, payload: any) {
+  // The pages only need to know which card changed; its history would be sent to everyone on every edit.
+  if (payload?.card) {
+    const { id, title, status } = payload.card;
+    payload = { ...payload, card: { id, title, status } };
+  }
   whenStored(() => io?.to(STAFF_ROOM).emit(event, payload));
 }
 

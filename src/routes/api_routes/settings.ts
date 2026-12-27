@@ -1,12 +1,13 @@
 import express from "express";
 import { decryptSecret, encryptSecret } from "../../utils/secrets.js";
 import { backupHealth, backupPath, createBackup, listBackups, mirrorUploads, readBackup } from "../../utils/backups.js";
+import { cleanUnusedUploads, storageUsage } from "../../utils/uploadCleanup.js";
 import { applyBackup } from "../../utils/ids.js";
 import { hasPermission, isAdmin } from "../../utils/authUtils.js";
 import { addAuditLog } from "../../utils/logger.js";
 import { colleagues, contents, organizations, roles, settings, tokens } from "../../store/state.js";
 import { getIntegrationConfig } from "../../utils/notifiers.js";
-import { getBlobStore, saveDatabase } from "../../store/db.js";
+import { getBlobStore, saveDatabase, withStorageLock } from "../../store/db.js";
 import { checkPermission, isClient, withoutPrices } from "../../middleware/auth.js";
 import { nextId, parseAmount, safeUrl, sanitizeIcon, toInt } from "../../utils/helpers.js";
 import { extensionOf, FONT_EXTENSIONS, isSafeFileName, randomFileName } from "../../utils/files.js";
@@ -207,32 +208,55 @@ subRouter.post(
   },
 );
 
-subRouter.post("/save_token", checkPermission("tokens"), (req, res) => {
-  const { org_id, org_name, platform_name, account_username, access_token } = req.body;
-  const orgId = toInt(org_id);
-  const org = organizations.find((o) => o.id == orgId);
-  if (!org || !platform_name || !access_token) {
+const TOKEN_DAYS = 60;
+/** Only Meta tokens run out (after about 60 days); bot tokens and API keys stay valid until revoked. */
+const tokenExpires = (platform: unknown) => /اینستاگرام|instagram|فیسبوک|facebook/i.test(String(platform || ""));
+
+/** Adds an account, or replaces the token of the same client's account on that network. */
+subRouter.post("/save_token", checkPermission("tokens"), (req: any, res) => {
+  const { id, org_id, platform_name, account_username } = req.body;
+  const access = String(req.body.access_token || "").trim();
+  const known = id
+    ? tokens.find((t) => t.id == id)
+    : tokens.find((t) => t.org_id == toInt(org_id) && t.platform_name === platform_name && t.account_username === account_username);
+  if (id && !known) return res.status(404).json({ status: "error", message: "این اتصال پیدا نشد" });
+  const org = organizations.find((o) => o.id == (known ? known.org_id : toInt(org_id)));
+  if (!org || !(known || platform_name) || !(access || id)) {
     return res.status(400).json({ status: "error", message: "اطلاعات توکن ناقص است" });
   }
-  tokens.push({
-    id: nextId(tokens),
-    org_id: orgId,
-    org_name: org_name || org.org_name,
-    platform_name,
-    account_username,
-    access_token: encryptSecret(String(access_token).trim()),
-    status: "active",
-    expires_at: new Date(Date.now() + 60 * 24 * 60 * 60 * 1e3).toISOString(),
-  });
+  const token = known || { id: nextId(tokens), org_id: org.id, platform_name };
+  token.org_name = org.org_name;
+  if (account_username) token.account_username = String(account_username).trim();
+  if (access) {
+    token.access_token = encryptSecret(access);
+    token.status = "active";
+    token.expires_at = tokenExpires(token.platform_name) ? new Date(Date.now() + TOKEN_DAYS * 86400000).toISOString() : null;
+  }
+  if (!known) tokens.push(token);
   saveDatabase();
-  res.json({ status: "success", message: "توکن با موفقیت متصل شد" });
+  addAuditLog(req.user.username, `${known ? "ویرایش" : "ثبت"} توکن ${token.platform_name} برای ${org.org_name}`, req.ip);
+  res.json({ status: "success", message: known ? "اتصال به‌روز شد" : "توکن ذخیره شد" });
+});
+
+subRouter.post("/delete_token", checkPermission("tokens"), (req: any, res) => {
+  const index = tokens.findIndex((t) => t.id == req.body.id);
+  if (index === -1) return res.status(404).json({ status: "error", message: "این اتصال پیدا نشد" });
+  const [token] = tokens.splice(index, 1);
+  saveDatabase();
+  addAuditLog(req.user.username, `حذف توکن ${token.platform_name} از ${token.org_name || ""}`, req.ip);
+  res.json({ status: "success", message: "اتصال حذف شد" });
 });
 
 subRouter.get("/get_tokens", checkPermission("tokens"), (req, res) => {
   // The raw access tokens never leave the server.
   res.json({
     status: "success",
-    tokens: tokens.map((t) => ({ ...t, access_token: maskToken(decryptSecret(t.access_token)) })),
+    tokens: tokens.map((t) => {
+      const expires_at = tokenExpires(t.platform_name) ? t.expires_at : null;
+      const left = expires_at ? Math.ceil((new Date(expires_at).getTime() - Date.now()) / 86400000) : null;
+      const status = left !== null && left <= 0 ? "expired" : t.status || "active";
+      return { ...t, expires_at, days_left: left, status, access_token: maskToken(decryptSecret(t.access_token)) };
+    }),
   });
 });
 
@@ -384,12 +408,31 @@ subRouter.get("/backups", adminOnly, (req, res) => {
   res.json({ status: "success", data: listBackups(), health: backupHealth() });
 });
 
+/** How much room the uploaded files take, and how many are no longer used by anything. */
+subRouter.get("/storage_usage", adminOnly, async (_req, res) => {
+  res.json({ status: "success", data: await storageUsage() });
+});
+
+subRouter.post("/storage_cleanup", adminOnly, async (req: any, res) => {
+  const { files, bytes } = await cleanUnusedUploads();
+  if (files) addAuditLog(req.user.username, `کنار گذاشتن ${files} فایل بی‌استفاده`, req.ip);
+  res.json({
+    status: "success",
+    message: files ? `${files.toLocaleString("fa-IR")} فایل بی‌استفاده کنار گذاشته شد و ۳۰ روز دیگر برای همیشه پاک می‌شود` : "فایل بی‌استفاده‌ای نبود",
+    data: { files, bytes },
+  });
+});
+
 /** Copies new uploaded files into the backup now (normally once a week). */
-subRouter.post("/backups/uploads", adminOnly, (req: any, res) => {
+subRouter.post("/backups/uploads", adminOnly, async (req: any, res) => {
   try {
-    const state = mirrorUploads(true);
+    const state = await mirrorUploads(true);
     if (!state) return res.json({ status: "success", message: "فایل‌ها روی سرویس ابری نگه‌داری می‌شوند و پشتیبان جداگانه لازم ندارند." });
-    addAuditLog(req.user.username, "پشتیبان‌گیری از فایل‌های آپلودشده", req.ip);
+    // The copying itself runs without the write lock, so only the log line takes it.
+    await withStorageLock(() => {
+      addAuditLog(req.user.username, "پشتیبان‌گیری از فایل‌های آپلودشده", req.ip);
+      saveDatabase();
+    });
     res.json({
       status: "success",
       message: state.skipped_for_space ? "بخشی از فایل‌ها به دلیل کمبود فضای هاست کپی نشد" : "پشتیبان فایل‌ها به‌روز شد",

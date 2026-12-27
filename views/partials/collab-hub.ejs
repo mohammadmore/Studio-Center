@@ -280,7 +280,7 @@
         let box = document.getElementById('mentionSuggest');
         if (!m) { if (box) box.remove(); return; }
         const q = m[1].replace(/_/g, ' ').toLowerCase();
-        const list = (window.allColleagues || []).filter(c => (c.full_name || c.username || '').toLowerCase().includes(q)).slice(0, 8);
+        const list = (window.allColleagues || []).filter(c => window.asvaSearchMatch((c.full_name || '') + ' ' + (c.username || ''), q)).slice(0, 8);
         if (!list.length) { if (box) box.remove(); return; }
         if (!box) {
             box = document.createElement('div');

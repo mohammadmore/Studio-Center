@@ -9,7 +9,7 @@
     <script src="assets/js/jalaali.min.js?v=2"></script>
     <style>
         body { background-color: var(--bg-color); padding: 20px; }
-        .container { width: 100%; max-width: 800px; box-sizing: border-box; margin: 0 auto; background: var(--card-bg); padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .container { width: 100%; max-width: 1000px; box-sizing: border-box; margin: 0 auto; background: var(--card-bg); padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
         .event-row { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid var(--border-color); transition: 0.2s; }
         .event-row:hover { background: rgba(128, 128, 128, 0.05); }
         .event-date { font-weight: bold; color: var(--primary-color); min-width: 100px; }
@@ -79,6 +79,7 @@
         document.documentElement.setAttribute('data-theme', 'dark');
     }
 </script>
+<%- include('partials/client-bell') %>
 </head>
 <body>
     <div class="container">

@@ -549,7 +549,7 @@ subRouter.get("/get_events", checkPermission(["calendar", "depot"]), (req, res) 
         parseInt(parts[1]) === parseInt(month as string)
       );
     })
-    .map((c) => {
+    .map(({ activity_log, version_history, ...c }) => {
       let all_publish_dates = [c.publish_date];
       if (c.is_recurring || c.is_recurrence_instance) {
         const pId = c.parent_id || c.id;
@@ -566,6 +566,8 @@ subRouter.get("/get_events", checkPermission(["calendar", "depot"]), (req, res) 
       const org = organizations.find((o) => o.id == c.org_id);
       return {
         ...c,
+        // The history is loaded when the card is opened (it made a month weigh megabytes).
+        history_lazy: true,
         publish_day: day,
         all_publish_dates,
         org_name: org

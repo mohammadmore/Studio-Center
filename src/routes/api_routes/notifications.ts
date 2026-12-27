@@ -2,6 +2,7 @@ import express from "express";
 import { audit_logs, notifications } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
+import { auditArchivePath } from "../../utils/archive.js";
 import { isAdmin } from "../../utils/authUtils.js";
 
 const subRouter = express.Router();
@@ -28,7 +29,15 @@ function isRead(n: any, user: any) {
 }
 
 subRouter.get("/get_logs", checkPermission("audit"), (req, res) => {
-  res.json({ status: "success", data: audit_logs });
+  res.json({ status: "success", data: audit_logs, archived: !!auditArchivePath() });
+});
+
+/** Older activity than the list shows, as a gzipped file of JSON lines. */
+subRouter.get("/audit_archive", (req: any, res) => {
+  const file = isAdmin(req.user) ? auditArchivePath() : null;
+  if (!file) return res.status(isAdmin(req.user) ? 404 : 403).json({ status: "error", message: "آرشیوی پیدا نشد" });
+  res.setHeader("Cache-Control", "no-store");
+  res.download(file);
 });
 
 subRouter.get("/get_notifications", (req: any, res) => {

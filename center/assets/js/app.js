@@ -173,7 +173,7 @@ document.addEventListener("DOMContentLoaded", function() {
                         const rows = tbody.querySelectorAll('tr, .searchable-item');
                         let visibleCount = 0;
                         rows.forEach(row => {
-                            if (row.innerText.toLowerCase().includes(query)) {
+                            if (window.asvaSearchMatch(row.innerText, query)) {
                                 row.style.display = '';
                                 visibleCount++;
                             } else {

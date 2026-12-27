@@ -1,3 +1,4 @@
+import { tendUploadTrash } from "./utils/uploadCleanup.js";
 import { syncLeaveHandovers } from "./utils/leaveHandover.js";
 import { archiveOldHistory } from "./utils/archive.js";
 import { colleagues, invoices, leaves, notifications } from "./store/state.js";
@@ -121,7 +122,8 @@ export function startJobs() {
       } catch (e: any) {
         console.error("Daily backup failed:", e?.message || e);
       }
-      const mirrored = mirrorUploads();
+      await tendUploadTrash();
+      const mirrored = await mirrorUploads();
       if (mirrored) console.log(`Uploads backup: ${mirrored.copied} new file(s), ${mirrored.files} in total`);
     } catch (e) {
       console.error("Scheduled job failed:", e);
@@ -132,9 +134,6 @@ export function startJobs() {
     if (statsRunOn !== today && hour >= 2 && hour < 6) {
       statsRunOn = today;
       refreshRecentStats()
-        .then((n) => {
-          if (n) saveDatabase();
-        })
         .catch((e) => console.error("Stats refresh failed:", e));
     }
   };

@@ -85,6 +85,11 @@ export function raiseLastId(table: string, id: unknown) {
 
 export type Snapshot = Record<string, any>;
 
+/** The live data itself, for a driver that turns it into text before its first await (no copy is made). */
+export function liveState(): Snapshot {
+  return { ...tables, settings };
+}
+
 export function snapshotState(): Snapshot {
   return JSON.parse(JSON.stringify({ ...tables, settings }));
 }

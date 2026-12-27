@@ -1,6 +1,7 @@
+import { searchMatch } from "../../utils/helpers.js";
 import express from "express";
 import { applyStats, fetchPostStats, findToken, needsToken, platformKind } from "../../utils/stats.js";
-import { saveDatabase } from "../../store/db.js";
+import { saveDatabase, withStorageLock } from "../../store/db.js";
 import { collections, contents, mediaAssets, organizations } from "../../store/state.js";
 import { checkPermission } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
@@ -17,28 +18,29 @@ subRouter.get("/global_search", (req: any, res) => {
     });
   }
   const can = (perm: string | string[]) => hasPermission(req.user, perm);
+  const has = (value: unknown) => searchMatch(value, q);
   const matchedContents = !can(["depot", "calendar", "collections", "archive"]) ? [] : contents.filter(
     (c) =>
-      (c.title && c.title.toString().toLowerCase().includes(q)) ||
-      (c.content_type && c.content_type.toString().toLowerCase().includes(q)) ||
-      (c.topic && c.topic.toString().toLowerCase().includes(q)),
+      has(c.title) ||
+      has(c.content_type) ||
+      has(c.topic),
   );
   const matchedMedia = !can("media") ? [] : mediaAssets.filter(
     (m) =>
-      (m.title && m.title.toString().toLowerCase().includes(q)) ||
-      (m.file_name && m.file_name.toString().toLowerCase().includes(q)) ||
-      (m.asset_name && m.asset_name.toString().toLowerCase().includes(q)) ||
-      (Array.isArray(m.tags) && m.tags.includes(q)),
+      has(m.title) ||
+      has(m.file_name) ||
+      has(m.asset_name) ||
+      has(Array.isArray(m.tags) ? m.tags.join(" ") : m.tags),
   );
   const matchedOrgs = !can(["organizations", "client-portal", "invoice", "contracts"]) ? [] : organizations
     .filter(
       (o) =>
-        (o.org_name && o.org_name.toString().toLowerCase().includes(q)) ||
-        (o.contact_name && o.contact_name.toString().toLowerCase().includes(q)),
+        has(o.org_name) ||
+        has(o.contact_name),
     )
     .map((o) => ({ id: o.id, org_name: o.org_name, logo_url: o.logo_url, color: o.color, industry: o.industry }));
   const matchedCollections = !can(["collections", "depot"]) ? [] : collections.filter(
-    (c) => c.title && c.title.toString().toLowerCase().includes(q),
+    (c) => has(c.title),
   );
   res.json({
     status: "success",
@@ -215,8 +217,14 @@ subRouter.post("/fetch_live_stats", checkPermission(["depot", "dashboard", "repo
   if (!link) return res.json({ status: "error", message: "لینک پست وارد نشده است." });
   try {
     const stats = await fetchPostStats(orgId, platform, link);
-    const stored = card ? applyStats(card, platform, link, stats) : stats;
-    if (card) saveDatabase();
+    // Only storing the answer takes the write lock; waiting for the network does not hold up other saves.
+    const stored = await withStorageLock(() => {
+      const now = content_id ? contents.find((c) => c.id == content_id) : null;
+      if (!now) return stats;
+      const result = applyStats(now, platform, link, stats);
+      saveDatabase();
+      return result;
+    });
     return res.json({ status: "success", data: stored });
   } catch (e: any) {
     return res.json({ status: "error", message: String(e?.message || e) });

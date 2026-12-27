@@ -206,7 +206,7 @@
             
             let filteredList = collectionsList || [];
             if (searchVal) {
-                filteredList = filteredList.filter(c => c.title.toLowerCase().includes(searchVal));
+                filteredList = filteredList.filter(c => window.asvaSearchMatch(c.title || '', searchVal));
             }
             if (filterValue === "null") {
                 filteredList = filteredList.filter(c => !c.org_id);
@@ -340,7 +340,7 @@
             cardsGrid.innerHTML = '';
             
             const allColIds = window.getAllDescendantCollectionIds(id);
-            const matchedContents = allContents.filter(c => allColIds.includes(c.collection_id) && (c.title.toLowerCase().includes(q) || (c.caption && c.caption.toLowerCase().includes(q))));
+            const matchedContents = allContents.filter(c => allColIds.includes(c.collection_id) && window.asvaSearchMatch((c.title || '') + ' ' + (c.caption || ''), q));
             
             if (matchedContents.length > 0) {
                 matchedContents.forEach((item, index) => {
@@ -594,7 +594,7 @@ window.filterTeam = function() {
     const items = document.querySelectorAll('.team-checkbox-item');
     Array.from(items).forEach(item => {
         const name = item.querySelector('.team-name').innerText.toLowerCase();
-        if (name.includes(term)) {
+        if (window.asvaSearchMatch(name, term)) {
             item.style.display = 'flex';
         } else {
             item.style.display = 'none';

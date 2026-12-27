@@ -23,6 +23,7 @@ export interface StorageDriver {
   readonly blobs: BlobStore;
   /** Returns null when nothing has ever been stored. Throws when stored data can't be read. */
   load(): Promise<Snapshot | null>;
+  /** Must serialise `data` before its first await: it is the live data, which goes on changing. */
   save(data: Snapshot): Promise<void>;
   /**
    * A cheap token that changes whenever the stored data changes (another process may have

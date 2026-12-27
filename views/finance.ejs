@@ -205,7 +205,7 @@
             rows.forEach(row => {
                 if(row.children.length > 1) {
                     const text = row.innerText.toLowerCase();
-                    row.style.display = text.includes(query) ? '' : 'none';
+                    row.style.display = window.asvaSearchMatch(text, query) ? '' : 'none';
                 }
             });
         }

@@ -191,7 +191,7 @@
             cards.forEach(card => {
                 const title = card.getAttribute('data-title').toLowerCase();
                 const org = card.getAttribute('data-org').toLowerCase();
-                if(title.includes(query) || org.includes(query)) {
+                if(window.asvaSearchMatch(title + ' ' + org, query)) {
                     card.style.display = 'flex';
                 } else {
                     card.style.display = 'none';

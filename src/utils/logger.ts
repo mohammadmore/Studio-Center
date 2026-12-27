@@ -1,10 +1,12 @@
 import { audit_logs, notifications } from "../store/state.js";
+import { archiveAuditLogs } from "./archive.js";
 import { nextId } from "./helpers.js";
 import { emitNotification } from "./socket.js";
 import { dispatchExternal } from "./notifiers.js";
 import { whenStored } from "../store/db.js";
 
-const MAX_AUDIT_LOGS = 1000;
+const MAX_AUDIT_LOGS = 2000;
+const AUDIT_BATCH = 200;
 const MAX_NOTIFICATIONS = 1000;
 
 const STATUS_NAMES: Record<string, string> = {
@@ -48,7 +50,8 @@ export function addAuditLog(user: any, action: string, ip?: string) {
     ip: ip || "127.0.0.1",
     created_at: new Date().toISOString().replace("T", " ").substring(0, 19),
   });
-  if (audit_logs.length > MAX_AUDIT_LOGS) audit_logs.splice(MAX_AUDIT_LOGS);
+  // The oldest are moved to the archive file (never just dropped), a batch at a time.
+  if (audit_logs.length >= MAX_AUDIT_LOGS + AUDIT_BATCH) archiveAuditLogs(MAX_AUDIT_LOGS);
 }
 
 export function logContentActivity(card: any, req: any, actionDesc: string) {

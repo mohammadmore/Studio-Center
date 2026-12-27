@@ -1,3 +1,4 @@
+import { saveDatabase, withStorageLock } from "../store/db.js";
 import { contents, tokens } from "../store/state.js";
 import { decryptSecret } from "./secrets.js";
 
@@ -167,28 +168,44 @@ export function applyStats(card: any, platform: string, link: string, stats: Pos
   return card.platform_metrics[platform];
 }
 
-/** Refreshes numbers of posts published in the last 60 days (run daily). */
+/**
+ * Refreshes numbers of posts published in the last 60 days (run daily). The networks are asked
+ * first, without holding anything up; the answers are then stored together, on the cards as
+ * they are by then.
+ */
 export async function refreshRecentStats(limit = 200) {
   const since = Date.now() - 60 * 24 * 60 * 60 * 1000;
-  let updated = 0;
-  let checked = 0;
+  const wanted: { id: any; org: any; platform: string; link: string }[] = [];
   for (const card of contents) {
     for (const [platform, m] of Object.entries<any>(card.platform_metrics || {})) {
-      if (checked >= limit) return updated;
+      if (wanted.length >= limit) break;
       if (!m?.post_link || !platformKind(platform)) continue;
       const last = m.fetched_at ? new Date(m.fetched_at).getTime() : 0;
       if (Date.now() - last < 20 * 60 * 60 * 1000) continue;
       if (m.first_fetched_at && new Date(m.first_fetched_at).getTime() < since) continue;
-      checked++;
-      try {
-        const stats = await fetchPostStats(card.org_id, platform, m.post_link);
-        const stored = applyStats(card, platform, m.post_link, stats);
-        stored.first_fetched_at = m.first_fetched_at || stats.fetched_at;
-        updated++;
-      } catch {
-        // Skipped; the next run tries again.
-      }
+      wanted.push({ id: card.id, org: card.org_id, platform, link: m.post_link });
     }
   }
-  return updated;
+  const found: { id: any; platform: string; link: string; stats: PostStats }[] = [];
+  for (const w of wanted) {
+    try {
+      found.push({ ...w, stats: await fetchPostStats(w.org, w.platform, w.link) });
+    } catch {
+      // Skipped; the next run tries again.
+    }
+  }
+  if (!found.length) return 0;
+  return withStorageLock(() => {
+    let updated = 0;
+    for (const f of found) {
+      const card = contents.find((c) => c.id == f.id);
+      const m = card?.platform_metrics?.[f.platform];
+      if (!m || m.post_link !== f.link) continue;
+      const stored = applyStats(card, f.platform, f.link, f.stats);
+      stored.first_fetched_at = m.first_fetched_at || f.stats.fetched_at;
+      updated++;
+    }
+    if (updated) saveDatabase();
+    return updated;
+  });
 }

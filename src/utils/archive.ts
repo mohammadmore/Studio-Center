@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import zlib from "zlib";
 import { config } from "../config.js";
-import { batch_operations, contents } from "../store/state.js";
+import { audit_logs, batch_operations, contents } from "../store/state.js";
 
 /**
  * Old history is moved out of the live database instead of being deleted: it is appended to
@@ -68,6 +68,22 @@ export function archiveCardActivity(now = Date.now()) {
     card.activity_archived = (Number(card.activity_archived) || 0) + n;
   }
   return true;
+}
+
+const AUDIT_FILE = "audit-log.jsonl.gz";
+
+/** Activity records beyond the newest `keep`, oldest first in the archive. */
+export function archiveAuditLogs(keep: number) {
+  const old = audit_logs.slice(keep).reverse();
+  if (!old.length || !append(AUDIT_FILE, old)) return false;
+  audit_logs.splice(keep);
+  return true;
+}
+
+/** The archive of older activity records, if there is one. */
+export function auditArchivePath() {
+  const file = path.join(archiveDir(), AUDIT_FILE);
+  return fs.existsSync(file) ? file : null;
 }
 
 export function archiveOldHistory(now = Date.now()) {
