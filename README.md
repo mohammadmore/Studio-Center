@@ -16,12 +16,12 @@ npm run dev            # http://localhost:3000
 | `npm run build` / `npm start` | بیلد و اجرای production |
 | `npm test` | تست‌های خودکار |
 | `npm run typecheck` | بررسی TypeScript |
-| `npm run migrate -- --from firebase --to json` | انتقال داده بین درایورهای ذخیره‌سازی |
+| `npm run migrate -- --from json --to sqlite` | انتقال داده بین روش‌های ذخیره‌سازی |
 
 ## ساختار
 - `server.ts`: راه‌اندازی؛ ابتدا داده‌ها را بارگذاری می‌کند و بعد درخواست می‌پذیرد
 - `src/app.ts`: تنظیمات Express، امنیت، نشست
-- `src/store/`: وضعیت در حافظه و درایورهای ذخیره‌سازی (`json`، `sqlite`، `firebase`)
+- `src/store/`: وضعیت در حافظه و درایورهای ذخیره‌سازی (`json`، `sqlite`)
 - `src/routes/`: صفحات و API
 - `src/middleware/auth.ts`: احراز هویت و دسترسی‌ها
 - `views/`: قالب‌های EJS

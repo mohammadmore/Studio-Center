@@ -7,7 +7,7 @@ import { mayReadUpload } from "../utils/fileAccess.js";
 
 const mediaRouter = express.Router();
 
-// Only remote stores (Firebase) benefit from caching; local files are read from disk.
+// Only a store without local files benefits from caching; local files are read from disk.
 const cache = new LRUCache<string, StoredBlob>({
   max: 200,
   maxSize: 64 * 1024 * 1024,

@@ -148,7 +148,7 @@ export function uploadsMirrorState(): { at?: string; files?: number; skipped_for
  */
 export function mirrorUploads(force = false) {
   const src = localUploadsDir();
-  if (!src || !fs.existsSync(src)) return null; // A remote store (Firebase) keeps its own copies.
+  if (!src || !fs.existsSync(src)) return null; // Nothing stored on this disk.
   const last = uploadsMirrorState();
   if (!force && last.at && Date.now() - Date.parse(last.at) < MIRROR_EVERY_MS) return null;
   const dest = uploadsMirrorDir();

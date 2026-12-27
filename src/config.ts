@@ -45,7 +45,7 @@ if (!sessionSecret || sessionSecret.length < 32) {
 
 const dataDir = path.resolve(appRoot, env.DATA_DIR || "data");
 
-// The pre-Firebase version kept database.sqlite in the project root; keep using it if it's there.
+// An old version kept database.sqlite in the project root; keep using it if it's there.
 function findSqliteFile() {
   const configured = path.resolve(dataDir, env.DB_NAME || "database.sqlite");
   const legacy = path.join(appRoot, env.DB_NAME || "database.sqlite");
@@ -69,7 +69,7 @@ export const config = {
   port: parseInt(env.PORT || "3000", 10),
   sessionSecret,
   dataDir,
-  // json | sqlite | firebase
+  // json | sqlite
   storageDriver: (env.STORAGE_DRIVER || "json").toLowerCase(),
   jsonDbPath: path.resolve(dataDir, env.JSON_DB_PATH || "db.json"),
   sqliteDbPath: findSqliteFile(),

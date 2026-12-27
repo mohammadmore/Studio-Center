@@ -1,8 +1,8 @@
 /**
  * Copies the whole database (and uploaded files / fonts) from one storage
- * driver to another, e.g. from Firebase to the local JSON file:
+ * driver to another, e.g. from the JSON file to SQLite:
  *
- *   npm run migrate -- --from firebase --to json
+ *   npm run migrate -- --from json --to sqlite
  *
  * The target must be empty unless --force is given.
  */
@@ -35,7 +35,7 @@ async function main() {
   const from = arg("from");
   const to = arg("to");
   if (!from || !to || from === to) {
-    console.error("Usage: npm run migrate -- --from <firebase|json|sqlite> --to <json|sqlite|firebase> [--force]");
+    console.error("Usage: npm run migrate -- --from <json|sqlite> --to <json|sqlite> [--force]");
     process.exit(1);
   }
   const source = await createDriver(from);
@@ -51,8 +51,8 @@ async function main() {
     process.exit(1);
   }
 
-  // File names stored in Firestore could contain spaces or Persian letters; local
-  // storage only accepts plain names, so rename them and fix the references.
+  // Older file names can contain spaces or Persian letters; storage only
+  // accepts plain names, so rename them and fix the references.
   let json = JSON.stringify(data);
   const settingsRenames: Record<string, string> = {};
   for (const kind of ["uploads", "fonts"] as BlobKind[]) {

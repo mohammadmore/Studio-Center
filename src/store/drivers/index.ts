@@ -9,11 +9,7 @@ export async function createDriver(name = config.storageDriver): Promise<Storage
       return createJsonDriver(config.jsonDbPath, config.dataDir);
     case "sqlite":
       return createSqliteDriver(config.sqliteDbPath, config.dataDir);
-    case "firebase": {
-      const { createFirebaseDriver } = await import("./firebase.js");
-      return createFirebaseDriver();
-    }
     default:
-      throw new Error(`Unknown STORAGE_DRIVER "${name}" (expected json, sqlite or firebase)`);
+      throw new Error(`Unknown STORAGE_DRIVER "${name}" (expected json or sqlite)`);
   }
 }

@@ -37,7 +37,7 @@ export async function createSqliteDriver(file: string, dataDir: string): Promise
   `);
   const lastWritten = new Map<string, string>();
 
-  // Databases created by the pre-Firebase version used a row-per-item layout.
+  // Databases created by an old version used a row-per-item layout.
   function loadLegacy(): Snapshot | null {
     const hasLegacy = db
       .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='store'`)
