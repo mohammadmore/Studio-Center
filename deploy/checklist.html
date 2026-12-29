@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>چک‌لیست نصب استودیو</title>
+<meta name="claude:search" content="چک‌لیست فارسی و مرحله‌به‌مرحله برای نصب سامانه‌ی استودیو روی هاست cPanel بدون دانش برنامه‌نویسی. خواننده دامنه را می‌نویسد، هر مرحله را تیک می‌زند، مقدارها را کپی می‌کند و راه رفع خطاهای رایج را می‌بیند. Persian cPanel Node.js install checklist, setup guide, deployment steps.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1714);--ink:light-dark(#241914,#f6ece6);--soft:light-dark(#fdeee6,#2e231d);--line:light-dark(#e6d3c8,#4a3a31);--mute:light-dark(#6d5a50,#c3afa4);--hot:#ff7a45;--link:light-dark(#b23a06,#ff9d73);--ok:light-dark(#0b7a4b,#5fd6a1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.9 Vazirmatn,Tahoma,sans-serif;overflow-x:clip}
+.in{max-width:900px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:var(--hot);color:#241914;padding-block:clamp(28px,5vw,52px)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.25;margin:0 0 8px;font-weight:800}
+header p{margin:0 0 20px;max-width:60ch}
+header label{display:block;font-weight:600;margin-bottom:6px}
+#domain{width:min(100%,420px);height:50px;border:2px solid #241914;border-radius:10px;background:#fff;color:#241914;font:600 17px Vazirmatn,Tahoma,sans-serif;padding:0 14px;direction:ltr;text-align:left}
+#domainNote{font-size:14px;margin:8px 0 0}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{display:flex;gap:14px;align-items:center;padding-block:12px}
+.track{flex:1;height:10px;border-radius:9px;background:var(--soft);overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+#count{font-weight:600;font-size:15px;white-space:nowrap}
+h2{font-size:25px;line-height:1.4;margin:44px 0 4px;font-weight:800}
+h2+p{margin:0 0 12px;color:var(--mute)}
+.step{display:grid;grid-template-columns:44px 1fr;gap:4px 10px;padding:18px 0;border-top:1px solid var(--line)}
+.step input{appearance:none;width:32px;height:32px;margin:0 6px;border:2px solid var(--link);border-radius:9px;background:var(--bg);cursor:pointer;display:grid;place-items:center}
+.step input:checked{background:var(--ok);border-color:var(--ok)}
+.step input:checked::after{content:"";width:8px;height:15px;border:solid var(--bg);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-2px)}
+.step label{font-weight:600;font-size:18px;line-height:1.75;cursor:pointer}
+.step.done label{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1px}
+.body{grid-column:2}
+.body ol,.body ul{margin:4px 0;padding-inline-start:22px}
+.body p{margin:6px 0}
+.see{background:var(--soft);border-radius:10px;padding:8px 14px;margin-top:10px!important}
+.see b{color:var(--ok)}
+.warn b{color:var(--link)}
+b[dir],code,.ltr{unicode-bidi:isolate}
+.copy{display:flex;gap:8px;align-items:stretch;margin:8px 0}
+.copy code{flex:1;direction:ltr;text-align:left;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.copy.fa code{direction:rtl;text-align:right;font-family:inherit}
+button{min-width:72px;min-height:44px;border:0;border-radius:9px;background:var(--ink);color:var(--bg);font:600 15px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
+button.plain{background:none;color:var(--link);text-decoration:underline;min-width:0;padding:0 4px}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.form{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:12px 0;direction:ltr;text-align:left;font-size:15px}
+.form div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;padding:9px 14px;border-top:1px solid var(--line);align-items:center}
+.form div:first-child{border:0;background:var(--ink);color:var(--bg);display:block;font-weight:600}
+.form span:last-child{background:var(--soft);border-radius:7px;padding:5px 10px;font-weight:600;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:4px 0}
+summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
+details p{margin:0 0 12px}
+#finish{background:var(--soft);border-radius:12px;padding:18px;margin-top:28px;font-weight:600}
+footer{padding-block:28px 60px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>نصب استودیو روی هاست</h1>
+<p>برای نصب به برنامه‌نویسی نیاز ندارید. مرحله‌ها را به ترتیب انجام دهید و هر کدام را بعد از دیدن نتیجه‌ی گفته‌شده تیک بزنید.</p>
+<label for="domain">آدرسی که سایت روی آن باز می‌شود</label>
+<input id="domain" inputmode="url" autocomplete="off" spellcheck="false" placeholder="studio.example.com">
+<p id="domainNote">آدرس خودتان را بنویسید تا در همه‌ی مرحله‌ها جایگزین نمونه شود.</p>
+</div></header>
+<div class="bar"><div class="in"><div class="track"><i id="fill"></i></div><span id="count" aria-live="polite"></span></div></div>
+<main class="in">
+
+<h2>آماده شدن</h2>
+<p>فقط اطلاعات ورود به هاست و فایل zip لازم است.</p>
+<section class="step" data-id="zip"><input type="checkbox" id="c-zip"><label for="c-zip">فایل studio-cpanel.zip روی کامپیوترم است</label><div class="body">
+<p>فایل را باز نکنید؛ باید همان‌طور به‌صورت zip بماند. اگر روی مک خودکار باز شد، در تنظیمات Safari گزینه‌ی «Open safe files after downloading» را خاموش و دوباره دانلود کنید.</p></div></section>
+<section class="step" data-id="login"><input type="checkbox" id="c-login"><label for="c-login">وارد cPanel شده‌ام</label><div class="body">
+<p>آدرس، نام کاربری و رمز cPanel در ایمیل خرید هاست یا در پنل کاربری شرکت هاستینگ هست.</p>
+<p class="see"><b>باید ببینید:</b> صفحه‌ای با بخش‌هایی مثل Files و Domains و یک کادر جست‌وجو در بالا.</p></div></section>
+<section class="step" data-id="node"><input type="checkbox" id="c-node"><label for="c-node">هاستم گزینه‌ی Setup Node.js App را دارد</label><div class="body">
+<p>در کادر جست‌وجوی بالای cPanel بنویسید <b dir="ltr">node</b>.</p>
+<p class="see"><b>باید ببینید:</b> گزینه‌ی <span class="ltr" dir="ltr">Setup Node.js App</span>.</p>
+<p class="warn"><b>اگر نبود، ادامه ندهید.</b> این پیام را برای پشتیبانی هاست بفرستید:</p>
+<div class="copy fa"><code>سلام. لطفاً قابلیت Setup Node.js App را با Node.js نسخه‌ی ۲۲ روی سرویس من فعال کنید. اگر سرویس فعلی این امکان را ندارد، بفرمایید کدام سرویس دارد. ممنون.</code><button type="button">کپی</button></div></div></section>
+
+<h2>آدرس سایت</h2>
+<p>اگر آدرس از قبل ساخته شده و با قفل امن باز می‌شود، این دو مرحله را تیک بزنید و رد شوید.</p>
+<section class="step" data-id="domain"><input type="checkbox" id="c-domain"><label for="c-domain">آدرس را در هاست ساخته‌ام</label><div class="body"><ol>
+<li>در cPanel گزینه‌ی <b dir="ltr">Domains</b> را باز کنید و <b dir="ltr">Create A New Domain</b> را بزنید.</li>
+<li>در کادر Domain این را وارد کنید:<div class="copy"><code data-t="{d}"></code><button type="button">کپی</button></div></li>
+<li>تیک <b dir="ltr">Share document root</b> را بردارید و <b dir="ltr">Submit</b> را بزنید.</li></ol>
+<p class="see"><b>باید ببینید:</b> آدرس در فهرست Domains.</p></div></section>
+<section class="step" data-id="ssl"><input type="checkbox" id="c-ssl"><label for="c-ssl">قفل امن (SSL) فعال شده است</label><div class="body"><ol>
+<li>در cPanel گزینه‌ی <b dir="ltr">SSL/TLS Status</b> را باز کنید.</li>
+<li>آدرس خود را تیک بزنید و <b dir="ltr">Run AutoSSL</b> را بزنید.</li>
+<li>چند دقیقه صبر کنید و صفحه را تازه کنید.</li></ol>
+<p class="see"><b>باید ببینید:</b> قفل سبز کنار آدرس. تا سبز نشده جلو نروید.</p>
+<p class="warn"><b>اگر سبز نشد:</b> برای آدرس تازه ممکن است چند ساعت طول بکشد. اگر روز بعد هم نشد، از پشتیبانی بخواهید برای این آدرس SSL فعال کند.</p></div></section>
+
+<h2>گذاشتن فایل‌ها روی هاست</h2>
+<p>همه‌ی این بخش در File Manager انجام می‌شود.</p>
+<section class="step" data-id="upload"><input type="checkbox" id="c-upload"><label for="c-upload">فایل zip را در پوشه‌ی خانه آپلود کرده‌ام</label><div class="body"><ol>
+<li>در cPanel گزینه‌ی <b dir="ltr">File Manager</b> را باز کنید.</li>
+<li>در ستون کنار صفحه روی بالاترین پوشه، با شکل خانه، کلیک کنید. وارد <b dir="ltr">public_html</b> نشوید.</li>
+<li>بالای صفحه <b dir="ltr">Upload</b> را بزنید و فایل studio-cpanel.zip را انتخاب کنید.</li>
+<li>وقتی نوار سبز و ۱۰۰٪ شد، با لینک پایین صفحه برگردید.</li></ol>
+<p class="see"><b>باید ببینید:</b> فایل zip کنار پوشه‌ی public_html، نه داخل آن.</p></div></section>
+<section class="step" data-id="extract"><input type="checkbox" id="c-extract"><label for="c-extract">فایل را باز کرده‌ام و پوشه‌ی studio ساخته شده</label><div class="body"><ol>
+<li>روی فایل zip راست‌کلیک کنید و <b dir="ltr">Extract</b> را بزنید.</li>
+<li>در پنجره‌ی بازشده چیزی را عوض نکنید و <b dir="ltr">Extract Files</b> را بزنید.</li>
+<li>پنجره را ببندید و <b dir="ltr">Reload</b> را بزنید.</li></ol>
+<p class="see"><b>باید ببینید:</b> پوشه‌ی <span dir="ltr" class="ltr">studio</span> که داخلش فایل <span dir="ltr" class="ltr">app.js</span> هست. حالا می‌توانید فایل zip را پاک کنید.</p></div></section>
+
+<h2>روشن کردن برنامه</h2>
+<p>یک فرم پنج‌فیلدی؛ مهم‌ترین مرحله همین است.</p>
+<section class="step" data-id="create"><input type="checkbox" id="c-create"><label for="c-create">برنامه را در Setup Node.js App ساخته‌ام</label><div class="body"><ol>
+<li>به صفحه‌ی اصلی cPanel برگردید و <b dir="ltr">Setup Node.js App</b> را باز کنید.</li>
+<li><b dir="ltr">Create Application</b> را بزنید و فرم را دقیقاً این‌طور پر کنید:</li></ol>
+<div class="form"><div>Create Application</div>
+<div><span>Node.js version</span><span>22</span></div>
+<div><span>Application mode</span><span>Production</span></div>
+<div><span>Application root</span><span>studio</span></div>
+<div><span>Application URL</span><span data-t="{d}"></span></div>
+<div><span>Application startup file</span><span>app.js</span></div></div>
+<ul><li>اگر نسخه‌ی ۲۲ در فهرست نبود، ۲۴ یا ۲۰ را انتخاب کنید.</li>
+<li>در Application URL دامنه را از فهرست انتخاب کنید و کادر کنار آن را خالی بگذارید.</li>
+<li>بخش Environment variables را خالی بگذارید.</li></ul>
+<p>در پایان دکمه‌ی <b dir="ltr">Create</b> بالای صفحه را بزنید. دکمه‌ی Run NPM Install لازم نیست.</p>
+<p class="see"><b>باید ببینید:</b> برنامه ساخته شده و دکمه‌های Stop App و Restart پیدا شده‌اند.</p></div></section>
+<section class="step" data-id="open"><input type="checkbox" id="c-open"><label for="c-open">صفحه‌ی ورود سایت باز می‌شود</label><div class="body">
+<p>این آدرس را در مرورگر باز کنید؛ بار اول ممکن است تا یک دقیقه طول بکشد:</p>
+<div class="copy"><code data-t="https://{d}"></code><button type="button">کپی</button></div>
+<p class="see"><b>باید ببینید:</b> صفحه‌ی ورود با کادر نام کاربری و رمز.</p>
+<p>اگر پیام دیگری دیدید، بخش «اگر به مشکل خوردید» را در پایین همین صفحه ببینید.</p></div></section>
+
+<h2>اولین ورود</h2>
+<p>رمز اولیه را خود برنامه ساخته و در یک فایل روی هاست نوشته است.</p>
+<section class="step" data-id="first"><input type="checkbox" id="c-first"><label for="c-first">رمز اولیه را پیدا کرده و وارد شده‌ام</label><div class="body"><ol>
+<li>در File Manager به پوشه‌ی خانه بروید و پوشه‌ی <b dir="ltr">studio-data</b> را باز کنید.</li>
+<li>روی فایل <b dir="ltr">first-login.txt</b> راست‌کلیک کنید و <b dir="ltr">View</b> را بزنید.</li>
+<li>رمز جلوی کلمه‌ی password را کپی کنید و با نام کاربری <b dir="ltr">admin</b> وارد سایت شوید.</li></ol>
+<p class="see"><b>باید ببینید:</b> صفحه‌ی «دپوی محتوا».</p></div></section>
+<section class="step" data-id="pass"><input type="checkbox" id="c-pass"><label for="c-pass">رمز را عوض کرده و جایی امن نوشته‌ام</label><div class="body"><ol>
+<li>بالای منوی سایت، زیر نام خودتان، دکمه‌ی «امنیت» با شکل قفل را بزنید.</li>
+<li>«تغییر رمز عبور» را بزنید و یک رمز تازه‌ی حداقل ۸ حرفی بگذارید.</li></ol>
+<p class="see"><b>باید ببینید:</b> پیام «رمز عبور عوض شد». فایل first-login.txt هم خودش پاک می‌شود.</p></div></section>
+
+<h2>همیشه روشن و امن</h2>
+<p>بدون مرحله‌ی اول این بخش، یادآورها و پشتیبان خودکار ممکن است از کار بیفتند.</p>
+<section class="step" data-id="cron"><input type="checkbox" id="c-cron"><label for="c-cron">زمان‌بندی ده‌دقیقه‌ای را ساخته‌ام</label><div class="body"><ol>
+<li>در cPanel گزینه‌ی <b dir="ltr">Cron Jobs</b> را باز کنید.</li>
+<li>در کادر Minute این را بگذارید:<div class="copy"><code>*/10</code><button type="button">کپی</button></div></li>
+<li>در چهار کادر Hour، Day، Month و Weekday فقط یک ستاره بگذارید:<div class="copy"><code>*</code><button type="button">کپی</button></div></li>
+<li>در کادر Command این را بگذارید و <b dir="ltr">Add New Cron Job</b> را بزنید:<div class="copy"><code data-t="curl -s https://{d}/healthz > /dev/null 2>&1"></code><button type="button">کپی</button></div></li></ol>
+<p class="see"><b>باید ببینید:</b> یک سطر تازه در فهرست Current Cron Jobs.</p></div></section>
+<section class="step" data-id="backup"><input type="checkbox" id="c-backup"><label for="c-backup">اولین پشتیبان را گرفته و دانلود کرده‌ام</label><div class="body">
+<p>در منوی سایت، زیر «زیرساخت و امنیت»، «تنظیمات پایه» و بعد زبانه‌ی «اطلاعات استودیو» را باز کنید. در بخش «پشتیبان‌گیری از داده‌ها» یک پشتیبان بسازید و «دانلود» را بزنید. برنامه هر روز خودش پشتیبان می‌گیرد، ولی ماهی یک بار هم یک نسخه روی کامپیوتر خود نگه دارید.</p></div></section>
+<section class="step" data-id="name"><input type="checkbox" id="c-name"><label for="c-name">نام، لوگو و آدرس سایت را وارد کرده‌ام</label><div class="body">
+<p>نام و لوگوی استودیو در همان زبانه‌ی «اطلاعات استودیو» است. در منوی «اعلان‌های خارجی و گردش کار» هم جلوی «آدرس اینترنتی سامانه» این را بگذارید تا لینک داخل پیام‌ها درست باشد:</p>
+<div class="copy"><code data-t="https://{d}"></code><button type="button">کپی</button></div></div></section>
+<p id="finish" hidden>نصب تمام شد. حالا می‌توانید همکاران و کارفرماها را به سامانه اضافه کنید.</p>
+
+<h2>اگر به مشکل خوردید</h2>
+<p>پیامی را که می‌بینید پیدا کنید.</p>
+<details><summary>«نسخه‌ی Node.js قدیمی است»</summary><p>در Setup Node.js App کنار برنامه روی مداد بزنید، نسخه را ۲۲ کنید، Save و بعد Restart را بزنید.</p></details>
+<details><summary>«برنامه بالا نیامد»</summary><p>علت و کاری که باید بکنید زیر همان پیام نوشته شده است. جزئیات در فایل startup-error.txt داخل پوشه‌ی studio است؛ اگر حل نشد، متن آن را برای پشتیبان برنامه بفرستید.</p></details>
+<details><summary>503 یا «Service Unavailable»</summary><p>یک دقیقه صبر و صفحه را تازه کنید. اگر ماند، در Setup Node.js App بررسی کنید Application root برابر studio و startup file برابر app.js باشد و Restart را بزنید. اگر باز هم ماند، از پشتیبانی هاست بخواهید خطای این برنامه‌ی Node را ببیند.</p></details>
+<details><summary>404 یا فهرست فایل‌ها یا صفحه‌ی پیش‌فرض هاست</summary><p>آدرس به برنامه وصل نیست. در Setup Node.js App ببینید Application URL همان آدرس سایت باشد و کادر کنارش خالی باشد.</p></details>
+<details><summary>هشدار «Your connection is not private»</summary><p>SSL هنوز فعال نشده است. مرحله‌ی قفل امن را دوباره انجام دهید.</p></details>
+<details><summary>سایت اصلاً پیدا نمی‌شود</summary><p>آدرس تازه گاهی چند ساعت طول می‌کشد تا کار کند. اگر دامنه را از شرکت دیگری خریده‌اید، از پشتیبانی هاست بپرسید دامنه به هاست وصل است یا نه.</p></details>
+<details><summary>رمز admin را فراموش کرده‌ام</summary><p>در Setup Node.js App برنامه را ویرایش کنید و در Environment variables یک متغیر با نام <b dir="ltr">RESET_ADMIN_PASSWORD</b> و مقدار رمز تازه (حداقل ۸ حرف) بسازید. Save و Restart را بزنید، وارد شوید و بعد همین متغیر را پاک کنید.</p></details>
+
+<h2>نصب نسخه‌ی جدید در آینده</h2>
+<p>اطلاعات شما در پوشه‌ی جداگانه‌ی studio-data است و با این کار دست نمی‌خورد. آن پوشه را هرگز پاک نکنید.</p>
+<ol><li>در سایت، از «تنظیمات پایه» یک پشتیبان بگیرید و دانلود کنید.</li><li>فایل zip تازه را مثل قبل در پوشه‌ی خانه آپلود و Extract کنید تا جای فایل‌های قبلی را بگیرد.</li><li>در Setup Node.js App دکمه‌ی Restart را بزنید و سایت را تازه کنید.</li></ol>
+</main>
+<footer class="in"><button type="button" class="plain" id="reset">برداشتن همه‌ی تیک‌ها</button><br><small>تیک‌ها فقط در همین مرورگر ذخیره می‌شوند.</small></footer>
+<script>
+{
+const KEY = 'studio-install-v1';
+const $ = (s) => [...document.querySelectorAll(s)];
+let state = { d: '', done: {} };
+try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* no storage: the list still works */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* same */ } };
+const fa = (n) => n.toLocaleString('fa-IR');
+const input = document.getElementById('domain');
+const clean = (v) => v.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/?#].*$/, '');
+function drawDomain() {
+  const d = clean(state.d) || 'studio.example.com';
+  $('[data-t]').forEach((e) => { e.textContent = e.dataset.t.replace('{d}', d); });
+}
+function drawSteps() {
+  const steps = $('.step');
+  let n = 0;
+  steps.forEach((s) => { const on = !!state.done[s.dataset.id]; s.querySelector('input').checked = on; s.classList.toggle('done', on); n += on ? 1 : 0; });
+  document.getElementById('fill').style.width = (n / steps.length * 100) + '%';
+  document.getElementById('count').textContent = fa(n) + ' از ' + fa(steps.length) + ' مرحله';
+  document.getElementById('finish').hidden = n < steps.length;
+}
+input.value = state.d;
+input.addEventListener('input', () => { state.d = input.value; save(); drawDomain(); });
+$('.step input').forEach((c) => c.addEventListener('change', () => { state.done[c.closest('.step').dataset.id] = c.checked; save(); drawSteps(); }));
+let armed = 0;
+document.getElementById('reset').addEventListener('click', (e) => {
+  if (Date.now() - armed > 4000) { armed = Date.now(); e.target.textContent = 'برای تایید دوباره بزنید'; setTimeout(() => { e.target.textContent = 'برداشتن همه‌ی تیک‌ها'; }, 4000); return; }
+  armed = 0; state.done = {}; save(); drawSteps(); e.target.textContent = 'برداشتن همه‌ی تیک‌ها';
+});
+$('.copy button').forEach((b) => b.addEventListener('click', async () => {
+  const code = b.previousElementSibling;
+  let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); } catch (e) {
+    // Opened from a file: select the text and use the older way.
+    const r = document.createRange(); r.selectNodeContents(code);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    ok = document.execCommand('copy');
+  }
+  b.textContent = ok ? 'کپی شد' : 'Ctrl+C';
+  setTimeout(() => { b.textContent = 'کپی'; }, 1800);
+}));
+drawDomain(); drawSteps();
+}
+</script>
+</body>
+</html>

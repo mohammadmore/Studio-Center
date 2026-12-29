@@ -1,5 +1,6 @@
 import express from "express";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
+import { forgetFirstPassword } from "../../utils/firstLogin.js";
 import { colleagues, organizations, roles } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission } from "../../middleware/auth.js";
@@ -291,6 +292,7 @@ subRouter.post("/manage_users", checkPermission("add-user"), (req: any, res) => 
     }
     if (password) {
       target.passwordHash = bcrypt.hashSync(pw, 10);
+      forgetFirstPassword(target);
       // Changing your own password keeps this browser signed in; other sessions of the account end.
       if (req.user && req.user.role_id !== "client" && req.user.id == target.id && req.session?.user) {
         req.session.user = { ...req.session.user, pw: sessionFingerprint(target) };

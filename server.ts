@@ -72,5 +72,8 @@ async function main() {
 
 main().catch((err) => {
   console.error("FATAL: could not start the server:", err);
+  // The host package shows the reason in the browser: its users have no terminal to read logs in.
+  const show = (globalThis as any).asvaStartupError;
+  if (show) return show(err);
   process.exit(1);
 });

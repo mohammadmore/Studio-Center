@@ -32,21 +32,46 @@ function bool(value: string | undefined, fallback: boolean) {
   return value === "true" || value === "1";
 }
 
-let sessionSecret = env.SESSION_SECRET || "";
-if (!sessionSecret || sessionSecret.length < 32) {
-  if (isProduction) {
-    console.error(
-      "CRITICAL: SESSION_SECRET must be set to a random string of at least 32 characters.",
-    );
-    process.exit(1);
-  }
-  sessionSecret = crypto.randomBytes(32).toString("hex");
-  console.warn(
-    "WARNING: SESSION_SECRET is not set; using a random secret. Sessions will not survive restarts.",
-  );
-}
+// DEFAULT_DATA_DIR comes from the start file of the host package (deploy/app.js).
+const dataDir = path.resolve(appRoot, env.DATA_DIR || env.DEFAULT_DATA_DIR || "data");
 
-const dataDir = path.resolve(appRoot, env.DATA_DIR || "data");
+/** The key that signs sessions: from the environment, or made once and kept in the data folder. */
+function loadSessionSecret() {
+  const given = env.SESSION_SECRET || "";
+  if (given.length >= 32) return given;
+  if (given) console.warn("WARNING: SESSION_SECRET is shorter than 32 characters and is ignored.");
+  if (!isProduction) return crypto.randomBytes(32).toString("hex");
+  const file = path.join(dataDir, ".session.key");
+  const read = () => {
+    try {
+      const stored = fs.readFileSync(file, "utf8").trim();
+      return /^[0-9a-f]{64}$/i.test(stored) ? stored : "";
+    } catch {
+      return "";
+    }
+  };
+  const stored = read();
+  if (stored) return stored;
+  const fresh = crypto.randomBytes(32).toString("hex");
+  try {
+    fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    // Complete before it gets its name, so another process never reads half a key.
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, fresh, { mode: 0o600 });
+    try {
+      if (fs.existsSync(file)) fs.rmSync(file, { force: true }); // damaged
+      fs.linkSync(tmp, file);
+    } catch (e: any) {
+      if (e?.code !== "EEXIST") fs.renameSync(tmp, file);
+    }
+    fs.rmSync(tmp, { force: true });
+  } catch (e) {
+    console.error("The session key could not be stored; everyone is signed out at each restart:", e);
+    return fresh;
+  }
+  return read() || fresh;
+}
+const sessionSecret = loadSessionSecret();
 
 // An old version kept database.sqlite in the project root; keep using it if it's there.
 function findSqliteFile() {

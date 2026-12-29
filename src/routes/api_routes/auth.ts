@@ -4,7 +4,8 @@ import QRCode from "qrcode";
 import express from "express";
 import crypto from "crypto";
 import { config } from "../../config.js";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
+import { forgetFirstPassword } from "../../utils/firstLogin.js";
 import { body, validationResult } from "express-validator";
 import { colleagues, organizations, settings } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
@@ -435,6 +436,7 @@ subRouter.post("/change_password", async (req: any, res) => {
   if (problem) return res.status(400).json({ status: "error", message: problem });
   failedLogins.delete(lockKey);
   account.passwordHash = await bcrypt.hash(next, 10);
+  if (req.user.role_id !== "client") forgetFirstPassword(account);
   if (req.session?.user) req.session.user = { ...req.session.user, pw: sessionFingerprint(account) };
   addAuditLog(account.username || account.org_name, "تغییر رمز عبور خود", req.ip);
   saveDatabase();

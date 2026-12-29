@@ -1,4 +1,4 @@
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import express from "express";
 import { colleagues, contents, invoices, organizations, outbox } from "../../store/state.js";

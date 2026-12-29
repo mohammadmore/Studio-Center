@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import ejs from "ejs";
 import express from "express";
 import fs from "fs";
 import "express-async-errors";
@@ -180,6 +181,8 @@ export function createApp() {
     "trust proxy",
     trustProxy === "true" ? true : trustProxy === "false" ? false : /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy,
   );
+  // Given explicitly: Express would look it up by name, which a bundled build cannot do.
+  app.engine("ejs", ejs.renderFile);
   app.set("view engine", "ejs");
   app.set("views", path.join(config.appRoot, "views"));
 

@@ -27,6 +27,9 @@
             <h1 style="font-weight: 900; color: var(--text-gray); margin-bottom: 5px; font-size: 1.8rem;"><%= STUDIO_NAME %></h1>
         </div>
         
+        <% if (typeof FIRST_LOGIN !== 'undefined' && FIRST_LOGIN) { %>
+        <p style="font-size:0.85rem; line-height:1.9; padding:10px 12px; border-radius:10px; background:rgba(99,102,241,0.12);">اولین ورود: نام کاربری <b dir="ltr">admin</b> است و رمز آن در فایل <b dir="ltr">first-login.txt</b> در پوشه‌ی داده‌ها روی هاست نوشته شده است.</p>
+        <% } %>
         <form onsubmit="doLogin(event)">
             <div class="form-group">
                 <label for="username">نام کاربری:</label>
@@ -52,6 +55,10 @@
     </div>
 
     <script>
+        <% if (typeof HTTPS_ONLY !== 'undefined' && HTTPS_ONLY) { %>
+        // Opened without https: the browser would refuse the page's own files.
+        if (location.protocol === 'http:' && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
+        <% } %>
         // Only same-site paths are accepted as a return address.
         function safeNextPath() {
             const next = new URLSearchParams(location.search).get('next') || '';

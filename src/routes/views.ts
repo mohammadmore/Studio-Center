@@ -1,3 +1,5 @@
+import { hasFirstLoginFile } from "../utils/firstLogin.js";
+import { config } from "../config.js";
 import express from "express";
 import * as jalaali from "jalaali-js";
 import { authGuard, clientAuthGuard, limitSettingsForClient, loginRedirect, PREVIEW_PERMS } from "../middleware/auth.js";
@@ -9,7 +11,7 @@ const viewsRouter = express.Router();
 function loginPage(req: any, res: any) {
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
   if (req.user) return res.redirect(landingPageFor(req.user));
-  res.render("index", { current: "index" });
+  res.render("index", { current: "index", FIRST_LOGIN: hasFirstLoginFile(), HTTPS_ONLY: config.cookieSecure });
 }
 viewsRouter.get("/", loginPage);
 

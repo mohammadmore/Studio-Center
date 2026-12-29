@@ -1,3 +1,4 @@
+declare module "ejs";
 declare module "moment-hijri";
 
 declare namespace Express {

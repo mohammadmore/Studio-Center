@@ -3,6 +3,7 @@ node_modules/
 .sessions/
 sessions/
 dist/
+release/
 data/
 *.log
 *.sqlite

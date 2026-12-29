@@ -884,7 +884,7 @@ describe("passwords and keyboard layouts", () => {
 
   it("still accepts a password saved with Persian digits by an older version, and upgrades it", async () => {
     resetLoginLockouts();
-    const bcrypt = (await import("bcrypt")).default;
+    const bcrypt = (await import("bcryptjs")).default;
     state.colleagues.push({ id: 77, username: "legacy1", passwordHash: bcrypt.hashSync("Studio۱۲۳۴", 4), full_name: "قدیمی", role_id: 3, is_active: 1 });
     const r = await request(app).post("/api/login").set("X-Forwarded-For", "10.61.0.1").send({ username: "legacy1", password: "Studio1234" });
     assert.equal(r.status, 200);
@@ -899,7 +899,7 @@ describe("passwords and keyboard layouts", () => {
     assert.equal(r.body.status, "success", JSON.stringify(r.body));
     assert.equal((await admin.get("/api/get_colleagues")).status, 200, "same browser stays signed in");
     assert.equal((await request(app).post("/api/login").set("X-Forwarded-For", "10.62.0.1").send({ username: "admin", password: "Fresh-Admin-77" })).status, 200);
-    const bcrypt = (await import("bcrypt")).default;
+    const bcrypt = (await import("bcryptjs")).default;
     state.colleagues.find((c: any) => c.id === 1).passwordHash = bcrypt.hashSync(PASSWORD, 4);
   });
 });

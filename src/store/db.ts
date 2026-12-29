@@ -1,4 +1,5 @@
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
+import { createFirstPassword, forgetFirstPassword } from "../utils/firstLogin.js";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -71,7 +72,7 @@ function seedInitialData() {
   if (!roles.some((r) => r.id == 1)) {
     roles.unshift({ id: 1, name: "مدیر کل", permissions: ["admin"] });
   }
-  const password = config.initialAdminPassword || crypto.randomBytes(9).toString("base64url");
+  const password = config.initialAdminPassword || createFirstPassword();
   colleagues.push({
     id: 1,
     username: "admin",
@@ -248,6 +249,7 @@ function applyEmergencyAdminReset() {
     return false;
   }
   account.passwordHash = bcrypt.hashSync(newPassword, 10);
+  forgetFirstPassword(account);
   account.is_active = 1;
   account.status = "active";
   // The way back in for someone locked out: a lost phone must not keep the door closed.
