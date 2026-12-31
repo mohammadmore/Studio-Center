@@ -41,7 +41,7 @@
 <script>
     const CLIENT = <%= clientMode ? 'true' : 'false' %>;
     const STUDIO = <%- JSON.stringify(STUDIO_NAME).replace(/</g, '\\u003c') %>;
-    const STATUS_FA = { raw: 'ورودی خام', todo: 'در صف', in_progress: 'در حال انجام', doing: 'در حال انجام', review: 'ارزیابی استودیو', client_review: 'منتظر تایید شما', needs_revision: 'در حال اصلاح', approved_by_client: 'تایید شده', ready_to_publish: 'آماده انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده', done: 'تکمیل شده' };
+    const STATUS_FA = { raw: 'ایده', todo: 'در صف', in_progress: 'در حال انجام', doing: 'در حال انجام', review: 'ارزیابی استودیو', client_review: 'منتظر تایید شما', needs_revision: 'در حال اصلاح', approved_by_client: 'تایید شده', ready_to_publish: 'در نوبت انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده', done: 'تولید کامل' };
     const params = new URLSearchParams(location.search);
     const ym = jalaliYearMonth();
     document.getElementById('fYear').value = params.get('year') || ym.year;

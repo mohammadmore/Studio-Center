@@ -18,6 +18,8 @@ import contractsRouter from "./api_routes/contracts.js";
 import teamopsRouter from "./api_routes/teamops.js";
 import productionRouter from "./api_routes/production.js";
 import integrationsRouter from "./api_routes/integrations.js";
+import teamRouter from "./api_routes/team.js";
+import publishRouter from "./api_routes/publish.js";
 import quickFillRouter from "./api_routes/quickfill.js";
 
 const apiRouter = express.Router();
@@ -42,5 +44,7 @@ apiRouter.use("/", teamopsRouter);
 apiRouter.use("/", productionRouter);
 apiRouter.use("/", integrationsRouter);
 apiRouter.use("/", quickFillRouter);
+apiRouter.use("/", teamRouter);
+apiRouter.use("/", publishRouter);
 
 export default apiRouter;

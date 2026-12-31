@@ -50,7 +50,11 @@ const STAFF_PAGES: [string, string, string | string[] | undefined][] = [
   ["/invoice", "invoice", "invoice"],
   ["/finance", "finance", "finance"],
   ["/add-user", "add-user", "add-user"],
-  ["/leaves", "leaves", "leaves"],
+  ["/leaves", "leaves", undefined],
+  ["/tasks", "tasks", undefined],
+  ["/team-chat", "team-chat", undefined],
+  ["/payouts", "payouts", undefined],
+  ["/guide", "guide", undefined],
   ["/team", "team", "team"],
   ["/audit", "audit", "audit"],
   ["/recycle_bin", "recycle_bin", "recycle_bin"],
@@ -68,7 +72,7 @@ const STAFF_PAGES: [string, string, string | string[] | undefined][] = [
 
 for (const [route, view, perm] of STAFF_PAGES) {
   viewsRouter.get(route, authGuard(perm), (req, res) => {
-    res.render(view, { current: view });
+    res.render(view, { current: view, uiPrefs: (req as any).account?.ui_prefs || {} });
   });
 }
 

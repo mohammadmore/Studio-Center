@@ -476,16 +476,16 @@ subRouter.get("/get_org_report", checkPermission("reports", { allowClients: true
 
 /** Persian names of the content statuses, as shown in reports. */
 const REPORT_STATUS_LABELS: Record<string, string> = {
-  raw: "ورودی خام",
+  raw: "ایده",
   todo: "در صف انتظار",
   doing: "در حال تولید",
   in_progress: "در حال تولید",
   review: "ارزیابی استودیو",
   client_review: "ارزیابی کارفرما",
   needs_revision: "نیاز به اصلاح",
-  done: "تکمیل شده",
-  approved_by_client: "تایید کارفرما",
-  ready_to_publish: "آماده انتشار",
+  done: "تولید کامل",
+  approved_by_client: "تاییدشده‌ی کارفرما",
+  ready_to_publish: "در نوبت انتشار",
   scheduled: "زمان‌بندی شده",
   published: "منتشر شده",
   archived: "آرشیو شده",

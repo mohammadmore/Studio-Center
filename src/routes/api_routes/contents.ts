@@ -34,6 +34,8 @@ import {
   reDeleteBinItem,
   resolveColleagueIds,
   restoreBinItem,
+  cleanPriority,
+  PRIORITY_NAMES,
 } from "../../utils/contentUtils.js";
 import { recordCardEdit, replayCardEdit } from "../../utils/editHistory.js";
 import { emitToStaff } from "../../utils/socket.js";
@@ -109,7 +111,7 @@ function addRecurrences(card: any, interval: any, count: any, redate = false) {
   // A repeat was deleted or not: only those beyond the ones already made are new.
   for (let i = Math.max(existing.length, Number(card.recurrences_made) || 0) + 1; i < total; i++) {
     const date = addDaysToJalali(card.publish_date, i * days);
-    const { review_versions, published_platforms, platform_metrics, client_review_undo, ...rest } = JSON.parse(JSON.stringify(card));
+    const { review_versions, published_platforms, platform_metrics, client_review_undo, auto_publish, ...rest } = JSON.parse(JSON.stringify(card));
     contents.push({
       ...rest,
       id: nextId(contents),
@@ -311,7 +313,7 @@ subRouter.post("/add_content", checkPermission(CONTENT_PERMS), (req: any, res) =
     logContentActivity(card, req, `وضعیت را از ${card.status || "raw"} به ${status} تغییر داد`);
     notifyStatusChange(card, status);
     card.status = status;
-    recordCardEdit(actorName(req), "تغییر وضعیت محتوا", `وضعیت "${card.title}" از ${before.status || "ورودی خام"} به ${status} تغییر یافت.`, [before]);
+    recordCardEdit(actorName(req), "تغییر وضعیت محتوا", `وضعیت "${card.title}" از ${before.status || "ایده"} به ${status} تغییر یافت.`, [before]);
     saveDatabase();
     emitToStaff("content_updated", { contentId: card.id, card });
     return res.json({ status: "success" });
@@ -337,6 +339,7 @@ subRouter.post("/add_content", checkPermission(CONTENT_PERMS), (req: any, res) =
     assigned_colleagues: Array.isArray(req.body.assigned_colleagues) ? req.body.assigned_colleagues : [],
     stages: Array.isArray(req.body.stages) ? req.body.stages : [],
     status: "raw",
+    priority: cleanPriority(req.body.priority),
     publish_date: date.value,
     publish_time: text(req.body.publish_time, 10),
     publish_platforms: strList(req.body.publish_platforms),
@@ -405,15 +408,15 @@ function notifyStatusChange(card: any, status: string) {
 
 /** Board columns a card can be imported into; the Excel guide lists the same names. */
 export const IMPORT_STATUSES: [string, string][] = [
-  ["raw", "ورودی خام"],
+  ["raw", "ایده"],
   ["todo", "در صف انتظار"],
   ["in_progress", "در حال تولید"],
   ["review", "ارزیابی استودیو"],
   ["client_review", "ارزیابی کارفرما"],
   ["needs_revision", "نیاز به اصلاح"],
-  ["done", "تکمیل شده"],
-  ["approved_by_client", "تایید کارفرما"],
-  ["ready_to_publish", "آماده انتشار"],
+  ["done", "تولید کامل"],
+  ["approved_by_client", "تاییدشده‌ی کارفرما"],
+  ["ready_to_publish", "در نوبت انتشار"],
   ["published", "منتشر شده"],
 ];
 
@@ -436,7 +439,7 @@ function findColleagueByName(input: string) {
   );
 }
 
-/** Status from an Excel cell: the board column name or its code; anything else lands in «ورودی خام». */
+/** Status from an Excel cell: the board column name or its code; anything else lands in «ایده». */
 export function importStatus(input: unknown) {
   const v = looseText(input);
   if (!v) return "raw";
@@ -679,7 +682,7 @@ subRouter.post(
       return res.json({
         status: "success",
         message:
-          `${addedContents.length} محتوای جدید با موفقیت به دپو افزوده شد` +
+          `${addedContents.length} محتوای جدید با موفقیت به تابلوی محتوا افزوده شد` +
           (badDates ? `؛ تاریخ ${badDates} ردیف نامعتبر بود و خالی ماند` : "") +
           (heldForApproval ? `؛ ${heldForApproval} محتوا چون تایید داخلی ندارد در «ارزیابی استودیو» قرار گرفت` : ""),
         invalid_dates: badDates,
@@ -1138,7 +1141,7 @@ subRouter.post("/batch_edit_contents", checkPermission(["depot", "calendar"]), (
 const EDIT_FIELDS: Record<string, string> = {
   title: "عنوان", caption: "کپشن", video_link: "لینک ویدیو", cover_link: "لینک کاور", org_id: "برند", collection_id: "مجموعه",
   content_type: "نوع محتوا", project_manager: "مدیر پروژه", assigned_colleagues: "همکاران", publish_date: "تاریخ انتشار",
-  publish_time: "ساعت انتشار", publish_platforms: "پلتفرم‌ها", stages: "مراحل تولید", status: "وضعیت", components_count: "تعداد اجزا",
+  publish_time: "ساعت انتشار", publish_platforms: "پلتفرم‌ها", stages: "مراحل تولید", status: "وضعیت", priority: "اولویت", components_count: "تعداد اجزا",
 };
 
 /**
@@ -1238,6 +1241,11 @@ subRouter.post("/update_content_details", (req: any, res) => {
   }
   if (project_manager !== undefined || assigned_colleagues !== undefined) dropManagerFromTeam(card);
   if (content_type !== undefined) card.content_type = content_type;
+  if (req.body.priority !== undefined) {
+    const next = cleanPriority(req.body.priority);
+    if (next !== cleanPriority(card.priority)) changes.push(`اولویت را «${PRIORITY_NAMES[next]}» کرد`);
+    card.priority = next;
+  }
   if (date) card.publish_date = date.value;
   if (publish_time !== undefined) card.publish_time = publish_time;
   if (publish_platforms !== undefined) card.publish_platforms = publish_platforms;

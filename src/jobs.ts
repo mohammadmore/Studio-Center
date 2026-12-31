@@ -5,8 +5,9 @@ import { colleagues, invoices, leaves, notifications } from "./store/state.js";
 import { saveDatabase, withStorageLock } from "./store/db.js";
 import { addNotification } from "./utils/logger.js";
 import { jalaliDiffDays, normalizeJalaliDate, parseAmount, todayJalali } from "./utils/helpers.js";
-import { checkStageDeadlines, remindPendingClientReviews } from "./utils/workflowUtils.js";
+import { checkStageDeadlines, checkTaskDeadlines, remindPendingClientReviews } from "./utils/workflowUtils.js";
 import { visibleToClient } from "./routes/api_routes/finances.js";
+import { autoPublishTick } from "./utils/publish.js";
 import { refreshRecentStats } from "./utils/stats.js";
 import { cleanupStaleUploads } from "./routes/api_routes/uploads.js";
 import { autoSendMonthlyReports } from "./routes/api_routes/integrations.js";
@@ -109,6 +110,7 @@ export function startJobs() {
           notifyOverdueInvoices(),
           syncLeaveStatuses(),
           checkStageDeadlines(),
+          checkTaskDeadlines(),
           remindPendingClientReviews(),
           autoSendMonthlyReports(),
           archiveOldHistory(),
@@ -146,10 +148,13 @@ export function startJobs() {
     run();
   }, 10_000);
   const timer = setInterval(run, 60 * 60 * 1000);
+  const publisher = setInterval(() => void autoPublishTick(), 60 * 1000);
+  publisher.unref();
   first.unref();
   timer.unref();
   return () => {
     clearTimeout(first);
     clearInterval(timer);
+    clearInterval(publisher);
   };
 }

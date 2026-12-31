@@ -269,3 +269,14 @@ export function findOrgByRef(ref: unknown) {
   if (!v || v === "0") return undefined;
   return organizations.find((o) => String(o.id) === v || looseName(o.org_name) === v || (o.username && looseName(o.username) === v));
 }
+
+export const PRIORITY_NAMES: Record<string, string> = { urgent: "فوری", high: "مهم", normal: "عادی" };
+
+export function cleanPriority(v: unknown): "urgent" | "high" | "normal" {
+  return v === "urgent" || v === "high" ? v : "normal";
+}
+
+/** Sort key: urgent first. */
+export function priorityRank(v: unknown) {
+  return v === "urgent" ? 0 : v === "high" ? 1 : 2;
+}

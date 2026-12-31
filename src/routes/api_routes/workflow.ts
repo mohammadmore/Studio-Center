@@ -1,12 +1,13 @@
 import express from "express";
-import { colleagues, contents, organizations, requests, settings } from "../../store/state.js";
+import { colleagues, contents, organizations, requests, settings, tasks } from "../../store/state.js";
 import { saveDatabase } from "../../store/db.js";
 import { checkPermission, clientOrgId, isClient } from "../../middleware/auth.js";
 import { hasPermission } from "../../utils/authUtils.js";
 import { addNotification, logContentActivity } from "../../utils/logger.js";
 import { jalaliDiffDays, nextId, normalizeJalaliDate, parseAmount, parseJalaliInput, safeUrl, toInt, todayJalali } from "../../utils/helpers.js";
-import { addStageOwnersToTeam, cardColleagueIds } from "../../utils/contentUtils.js";
+import { addStageOwnersToTeam, cardColleagueIds, cleanPriority, priorityRank } from "../../utils/contentUtils.js";
 import { emitToStaff } from "../../utils/socket.js";
+import { teamUnread, unseenAnnouncements } from "./team.js";
 import {
   notifyInCharge,
   assignmentWarnings,
@@ -467,6 +468,20 @@ function myToday(me: number) {
   const soon: any[] = [];
   const returned: any[] = [];
   const messages: any[] = [];
+  const later: any[] = [];
+  // Urgent work without a near date is still today's work.
+  const place = (row: any) => {
+    const days = row.due ? jalaliDiffDays(today, row.due) : NaN;
+    row.days = Number.isFinite(days) ? days : null;
+    if (row.days !== null && row.days < 0) overdue.push(row);
+    else if ((row.days !== null && row.days <= 1) || row.priority === "urgent") soon.push(row);
+    else later.push(row);
+  };
+  for (const t of tasks) {
+    if (t.assignee_id == me && t.status !== "done") {
+      place({ type: "task", id: t.id, title: t.title, org: orgName(t.org_id), stage: "", note: t.note || "", due: t.due_date || "", priority: t.priority });
+    }
+  }
   for (const card of contents) {
     if (card.is_archived || card.status === "archived") continue;
     const plan = card.stage_plan && typeof card.stage_plan === "object" ? card.stage_plan : {};
@@ -480,12 +495,8 @@ function myToday(me: number) {
     const done: string[] = Array.isArray(card.completed_stages) ? card.completed_stages : [];
     for (const stage of Array.isArray(card.stages) ? card.stages : []) {
       const p = plan[stage];
-      if (!p || p.owner_id != me || done.includes(stage) || !p.due_date) continue;
-      const days = jalaliDiffDays(today, p.due_date);
-      if (!Number.isFinite(days)) continue;
-      const row = { id: card.id, title: card.title, org: orgName(card.org_id), stage, due: p.due_date, days };
-      if (days < 0) overdue.push(row);
-      else if (days <= 1) soon.push(row);
+      if (!p || p.owner_id != me || done.includes(stage)) continue;
+      place({ type: "stage", id: card.id, title: card.title, org: orgName(card.org_id), stage, due: p.due_date || "", priority: cleanPriority(card.priority) });
     }
     if (card.status === "needs_revision") {
       const owners = revisionOwnerIds(card);
@@ -494,14 +505,16 @@ function myToday(me: number) {
       }
     }
   }
-  overdue.sort((a, b) => a.days - b.days);
-  soon.sort((a, b) => a.days - b.days);
-  return { overdue, soon, returned, messages };
+  const byUrgency = (a: any, b: any) => priorityRank(a.priority) - priorityRank(b.priority) || (a.days ?? 9999) - (b.days ?? 9999);
+  [overdue, soon, later].forEach((list) => list.sort(byUrgency));
+  return { overdue, soon, returned, messages, later };
 }
 
 subRouter.get("/my_today", (req: any, res) => {
   if (isClient(req)) return fail(res, 403, "عدم دسترسی");
-  res.json({ status: "success", data: myToday(Number(req.user.id)) });
+  const me = Number(req.user.id);
+  const data = myToday(me);
+  res.json({ status: "success", data: { ...data, later: data.later.slice(0, 20), later_total: data.later.length, announcements: unseenAnnouncements(me), timer: colleagues.find((c) => c.id == me)?.running_timer || null } });
 });
 
 /** Counters next to the studio's menu items. */
@@ -512,6 +525,7 @@ subRouter.get("/staff_counts", (req: any, res) => {
     status: "success",
     data: {
       my: t.overdue.length + t.soon.length + t.returned.length + t.messages.length,
+      team: teamUnread(Number(req.user.id)),
       requests: hasPermission(req.user, "requests") ? requests.filter((r) => r.status === "new").length : 0,
     },
   });

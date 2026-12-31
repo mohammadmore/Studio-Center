@@ -4,9 +4,9 @@
 (function () {
   "use strict";
   var STATUSES = [
-    ["raw", "ورودی خام"], ["todo", "در صف انتظار"], ["in_progress", "در حال تولید"], ["review", "ارزیابی استودیو"],
-    ["client_review", "ارزیابی کارفرما"], ["needs_revision", "نیاز به اصلاح"], ["done", "تکمیل شده"],
-    ["approved_by_client", "تایید کارفرما"], ["ready_to_publish", "آماده انتشار"], ["published", "منتشر شده"],
+    ["raw", "ایده"], ["todo", "در صف انتظار"], ["in_progress", "در حال تولید"], ["review", "ارزیابی استودیو"],
+    ["client_review", "ارزیابی کارفرما"], ["needs_revision", "نیاز به اصلاح"], ["done", "تولید کامل"],
+    ["approved_by_client", "تاییدشده‌ی کارفرما"], ["ready_to_publish", "در نوبت انتشار"], ["published", "منتشر شده"],
   ];
   var esc = function (v) { return window.escapeHtml ? window.escapeHtml(v) : String(v == null ? "" : v); };
   var field = "width:100%; padding:12px; border:1px solid var(--border-color); border-radius:8px; box-sizing:border-box; background:var(--card-bg); color:var(--text-dark); font-family:inherit;";
@@ -55,6 +55,7 @@
         '<input id="' + p + 'Collection" list="' + p + 'CollectionList" autocomplete="off" placeholder="یک مجموعه را انتخاب کنید یا نام تازه بنویسید" style="' + field + '">' +
         '<datalist id="' + p + 'CollectionList"></datalist>' +
         '<small id="' + p + 'CollectionHint" style="display:block; margin-top:4px; color:var(--text-gray); font-size:0.8rem;"></small>';
+      html += '<label style="' + label + '" for="' + p + 'Priority">اولویت</label><select id="' + p + 'Priority" style="' + field + '"><option value="normal">عادی</option><option value="high">مهم</option><option value="urgent">فوری</option></select>';
       if (opts.withSchedule) {
         html += '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">' +
           '<div><label style="' + label + '" for="' + p + 'Status">وضعیت (ستون میز کار)</label><select id="' + p + 'Status" style="' + field + '">' +
@@ -134,6 +135,7 @@
     function read() {
       var data = {
         publish_platforms: Array.from(id("Platforms").querySelectorAll("input:checked")).map(function (c) { return c.value; }),
+        priority: id("Priority").value,
         caption: id("Caption").value.trim(),
         video_link: id("Video").value.trim(),
         cover_link: id("Cover").value.trim(),

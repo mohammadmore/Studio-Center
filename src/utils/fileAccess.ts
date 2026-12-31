@@ -46,7 +46,7 @@ export function rememberClientUpload(orgId: unknown, filename: string) {
 const SKIP_FOR_BRANDS = new Set([
   "roles", "colleagues", "audit_logs", "recycle_bin", "batch_operations", "tokens", "templatesData",
   "contentTemplates", "templateSuggestions", "expenses", "time_entries", "equipment", "outbox", "integrations",
-  "id_counters",
+  "id_counters", "tasks", "team_messages", "payouts", "push_subscriptions",
 ]);
 const brandText = new Map<string, { at: number; text: string }>();
 

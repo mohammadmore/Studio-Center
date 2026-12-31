@@ -473,15 +473,15 @@ var notifLoaded = false;
 
             <select id="statusSelect" class="form-control" style="min-width: 150px;">
                 <option value="">همه وضعیت‌ها</option>
-                <option value="raw">ورودی خام</option>
+                <option value="raw">ایده</option>
                 <option value="todo">در صف انتظار</option>
                 <option value="in_progress">در حال تولید</option>
                 <option value="review">ارزیابی استودیو</option>
                 <option value="client_review">ارزیابی کارفرما</option>
                 <option value="needs_revision">نیاز به اصلاح</option>
-                <option value="done">تکمیل شده</option>
-                <option value="approved_by_client">تایید کارفرما</option>
-                <option value="ready_to_publish">آماده انتشار</option>
+                <option value="done">تولید کامل</option>
+                <option value="approved_by_client">تاییدشده‌ی کارفرما</option>
+                <option value="ready_to_publish">در نوبت انتشار</option>
                 <option value="published">منتشر شده</option>
             </select>
 
@@ -934,13 +934,13 @@ var notifLoaded = false;
                             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--text-gray)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.5; margin-bottom: 12px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                                 <div style="color: var(--text-gray); font-size: 1.1rem; font-weight: bold; margin-bottom: 4px;">رکوردی یافت نشد</div>
-                                <div style="color: var(--text-muted); font-size: 0.9rem;">با توجه به فیلتر‌های انتخابی شما، هیچ محتوایی در دپو یافت نشد.</div>
+                                <div style="color: var(--text-muted); font-size: 0.9rem;">با توجه به فیلتر‌های انتخابی شما، هیچ محتوایی در تابلوی محتوا یافت نشد.</div>
                             </div>
                         </td></tr>`;
             } else {
-                const STATUS_COLOR = { 'ورودی خام': '#94a3b8', 'در صف انتظار': '#64748b', 'در حال تولید': '#f59e0b', 'ارزیابی استودیو': '#8b5cf6', 'ارزیابی کارفرما': '#ec4899', 'نیاز به اصلاح': '#ef4444', 'تکمیل شده': '#14b8a6', 'تایید کارفرما': '#06b6d4', 'آماده انتشار': '#3b82f6', 'زمان‌بندی شده': '#6366f1', 'منتشر شده': '#22c55e', 'آرشیو شده': '#64748b' };
+                const STATUS_COLOR = { 'ایده': '#94a3b8', 'در صف انتظار': '#64748b', 'در حال تولید': '#f59e0b', 'ارزیابی استودیو': '#8b5cf6', 'ارزیابی کارفرما': '#ec4899', 'نیاز به اصلاح': '#ef4444', 'تولید کامل': '#14b8a6', 'تاییدشده‌ی کارفرما': '#06b6d4', 'در نوبت انتشار': '#3b82f6', 'زمان‌بندی شده': '#6366f1', 'منتشر شده': '#22c55e', 'آرشیو شده': '#64748b' };
                 tbody.innerHTML = data.contents.map((c, index) => {
-                    const st = c.status_label || c.status || 'ورودی خام';
+                    const st = c.status_label || c.status || 'ایده';
                     const col = STATUS_COLOR[st] || '#64748b';
                     const plats = (c.publish_platforms || []).map(p => `<span>${escapeHtml(p)}</span>`).join('');
                     const date = c.publish_date

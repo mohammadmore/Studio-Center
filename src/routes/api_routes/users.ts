@@ -348,6 +348,7 @@ subRouter.post("/my_ui_prefs", (req: any, res) => {
   if (req.previewBy) return fail(res, 403, "در حالت پیش‌نمایش امکان ثبت تغییر نیست");
   const prefs = account.ui_prefs && typeof account.ui_prefs === "object" ? account.ui_prefs : {};
   if (typeof req.body.reduce_glass === "boolean") prefs.reduce_glass = req.body.reduce_glass;
+  if (typeof req.body.guide_done === "boolean") prefs.guide_done = req.body.guide_done;
   account.ui_prefs = prefs;
   saveDatabase();
   res.json({ status: "success", data: prefs });

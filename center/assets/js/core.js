@@ -511,7 +511,26 @@
       .replace(/[\s\u200c\u200d\u200e\u200f()\[\]{}«»"'`،,.:;!?؟\-_/\\|#*+=<>~^&%$@]+/g, "");
   }
   window.asvaSearchNorm = searchNorm;
-  window.STATUS_LABELS_FA = { raw: "ورودی خام", todo: "در صف انتظار", doing: "در حال تولید", in_progress: "در حال تولید", review: "ارزیابی استودیو", client_review: "ارزیابی کارفرما", needs_revision: "نیاز به اصلاح", done: "تکمیل شده", approved_by_client: "تایید کارفرما", ready_to_publish: "آماده انتشار", scheduled: "زمان‌بندی شده", published: "منتشر شده", archived: "آرشیو شده" };
+  window.STATUS_LABELS_FA = { raw: "ایده", todo: "در صف انتظار", doing: "در حال تولید", in_progress: "در حال تولید", review: "ارزیابی استودیو", client_review: "ارزیابی کارفرما", needs_revision: "نیاز به اصلاح", done: "تولید کامل", approved_by_client: "تاییدشده‌ی کارفرما", ready_to_publish: "در نوبت انتشار", scheduled: "زمان‌بندی شده", published: "منتشر شده", archived: "آرشیو شده" };
+  /** The board's columns in order; the hint tells close-sounding ones apart. */
+  window.CARD_STATUSES = [
+    { id: "raw", name: "ایده", hint: "هنوز برنامه‌ریزی نشده" },
+    { id: "todo", name: "در صف انتظار", hint: "برنامه‌ریزی شده، کار شروع نشده" },
+    { id: "in_progress", name: "در حال تولید", hint: "تیم روی آن کار می‌کند" },
+    { id: "review", name: "ارزیابی استودیو", hint: "منتظر تایید داخلی" },
+    { id: "client_review", name: "ارزیابی کارفرما", hint: "منتظر نظر کارفرما" },
+    { id: "needs_revision", name: "نیاز به اصلاح", hint: "برگشته برای اصلاح" },
+    { id: "done", name: "تولید کامل", hint: "فایل نهایی آماده است" },
+    { id: "approved_by_client", name: "تاییدشده‌ی کارفرما", hint: "کارفرما تایید کرده است" },
+    { id: "ready_to_publish", name: "در نوبت انتشار", hint: "همه‌چیز آماده، منتظر زمان انتشار" },
+    { id: "published", name: "منتشر شده", hint: "در شبکه‌ها منتشر شده" },
+  ];
+  window.PRIORITIES = [{ id: "urgent", name: "فوری" }, { id: "high", name: "مهم" }, { id: "normal", name: "عادی" }];
+  window.priorityRank = function (p) { return p === "urgent" ? 0 : p === "high" ? 1 : 2; };
+  window.priorityChip = function (p) {
+    if (p !== "urgent" && p !== "high") return "";
+    return '<span class="wf-chip ' + (p === "urgent" ? "red" : "amber") + '"><i class=ai data-ic=flag></i> ' + (p === "urgent" ? "فوری" : "مهم") + "</span>";
+  };
   /** Does text contain the typed term (all of its words, in any order)? */
   window.asvaSearchMatch = function (text, term) {
     var t = String(term == null ? "" : term).trim();
@@ -874,6 +893,17 @@
         refreshSharedLists();
         window.dispatchEvent(new CustomEvent("asva:data_changed"));
       });
+      // A new message in the team chat: the open chat redraws, other pages show it in the menu.
+      socket.on("team_message", function (m) {
+        document.dispatchEvent(new CustomEvent("asva:team-message", { detail: m }));
+        if (!m || m.deleted || (window.ASVA_ME && m.author_id == window.ASVA_ME.id) || location.pathname.endsWith("/team-chat")) return;
+        try { sessionStorage.removeItem("asva-staff-counts"); } catch (e) {}
+        document.querySelectorAll('[data-count="team"]').forEach(function (el) {
+          var n = (parseInt(window.toEnglishDigits ? window.toEnglishDigits(el.textContent) : el.textContent, 10) || 0) + 1;
+          el.hidden = false;
+          el.textContent = window.toPersianDigits ? window.toPersianDigits(String(n)) : String(n);
+        });
+      });
       socket.on("notification", function (n) {
         notify((n && n.title ? n.title + ": " : "") + (n && n.description ? n.description : "اعلان جدید"), "info");
         if (typeof window.fetchNotifications === "function") window.fetchNotifications();
@@ -1062,6 +1092,7 @@
     "calendar": "<path d=\"M8 2v3\"/> <path d=\"M16 2v3\"/> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/> <path d=\"M3 9h18\"/>",
     "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>",
     "download": "<path d=\"M12 15V3\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/> <path d=\"m7 10 5 5 5-5\"/>",
+    "flag": "<path d=\"M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528\"/>",
     "arrow-left": "<path d=\"m12 19-7-7 7-7\"/> <path d=\"M19 12H5\"/>",
     "arrow-right": "<path d=\"M5 12h14\"/> <path d=\"m12 5 7 7-7 7\"/>",
     "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>",
@@ -1075,6 +1106,7 @@
     "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/>",
     "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>",
     "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+    "archive": "<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/> <path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/> <path d=\"M10 12h4\"/>",
     "rocket": "<path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/> <path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09\"/> <path d=\"M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z\"/> <path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05\"/>",
     "send": "<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/> <path d=\"m21.854 2.147-10.94 10.939\"/>",
     "credit-card": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>",
@@ -1231,4 +1263,126 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchHeader);
   else watchHeader();
+})();
+
+/* Notifications of this device (Web Push) and "add to home screen". */
+(function () {
+  "use strict";
+  var KEY = "asva-push-owner", SYNCED = "asva-push-synced";
+  var base = String(window.ASVA_BASE || "");
+  var url = function (p) { return window.asvaUrl ? window.asvaUrl(p) : base + p; };
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var standalone = function () { return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; };
+  var hasWorker = "serviceWorker" in navigator && window.isSecureContext;
+  var supported = hasWorker && "PushManager" in window && "Notification" in window;
+  var installEvent = null;
+  var ready = null;
+  var toast = function (m, t) { if (window.showToast) window.showToast(m, t); };
+  var store = function (k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+  var read = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+  function worker() {
+    if (!hasWorker) return Promise.reject(new Error("no service worker"));
+    if (!ready) ready = navigator.serviceWorker.register(base + "/sw.js", { scope: base + "/" }).then(function () { return navigator.serviceWorker.ready; });
+    return ready;
+  }
+  function call(path, body) {
+    return fetch(url(path), body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.status !== "success") throw new Error(j.message || "خطا"); return j; }); });
+  }
+  function bytes(b64) {
+    var s = atob((b64 + "===".slice((b64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(s, function (c) { return c.charCodeAt(0); });
+  }
+  function sameKey(sub, key) {
+    var have = sub.options && sub.options.applicationServerKey;
+    if (!have) return true;
+    have = new Uint8Array(have);
+    return have.length === key.length && have.every(function (v, i) { return v === key[i]; });
+  }
+  async function subscribe() {
+    var info = await call("/api/push_subscription");
+    var reg = await worker();
+    var key = bytes(info.public_key);
+    var sub = await reg.pushManager.getSubscription();
+    if (sub && !sameKey(sub, key)) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await call("/api/push_subscription", { action: "subscribe", subscription: sub.toJSON() });
+    store(KEY, info.owner);
+    return info;
+  }
+
+  window.asvaPush = {
+    state: async function () {
+      if (!supported) return ios && !standalone() ? "install" : "unsupported";
+      if (Notification.permission === "denied") return "denied";
+      try {
+        var reg = await worker();
+        return Notification.permission === "granted" && read(KEY) && (await reg.pushManager.getSubscription()) ? "on" : "off";
+      } catch (e) { return "unsupported"; }
+    },
+    enable: async function () {
+      try {
+        if ((await Notification.requestPermission()) !== "granted") { toast("اجازه‌ی اعلان داده نشد", "info"); return false; }
+        await subscribe();
+        toast("اعلان این دستگاه روشن شد", "success");
+        return true;
+      } catch (e) {
+        // The browser itself registers with Google, Mozilla or Apple; that can be blocked.
+        toast(e && e.name === "AbortError" ? "مرورگر به سرویس اعلان وصل نشد؛ اینترنت یا فیلترشکن را بررسی کنید." : "اعلان روشن نشد: " + ((e && e.message) || ""), "error");
+        return false;
+      }
+    },
+    disable: async function () {
+      try {
+        var sub = await (await worker()).pushManager.getSubscription();
+        store(KEY, null);
+        if (sub) {
+          await call("/api/push_subscription", { action: "unsubscribe", endpoint: sub.endpoint });
+          await sub.unsubscribe();
+        }
+        toast("اعلان این دستگاه خاموش شد", "success");
+        return true;
+      } catch (e) { toast((e && e.message) || "انجام نشد", "error"); return false; }
+    },
+    test: async function () {
+      try { toast((await call("/api/push_test", {})).message, "success"); return true; }
+      catch (e) { toast((e && e.message) || "فرستاده نشد", "error"); return false; }
+    },
+    canInstall: function () { return !!installEvent && !standalone(); },
+    install: async function () {
+      if (!installEvent) return false;
+      var ev = installEvent;
+      installEvent = null;
+      ev.prompt();
+      var r = await ev.userChoice;
+      return r && r.outcome === "accepted";
+    },
+  };
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installEvent = e;
+    document.dispatchEvent(new CustomEvent("asva:install-ready"));
+  });
+
+  if (!hasWorker) return;
+  window.addEventListener("load", function () {
+    worker().then(async function (reg) {
+      if (!supported) return;
+      var sub = await reg.pushManager.getSubscription();
+      if (document.getElementById("loginBtn")) {
+        // Nobody is signed in on this browser: it must not go on showing the last person's news.
+        sessionStorage.removeItem(SYNCED);
+        if (sub) await sub.unsubscribe();
+        return;
+      }
+      if (!read(KEY) || Notification.permission !== "granted" || sessionStorage.getItem(SYNCED)) return;
+      var info = await call("/api/push_subscription");
+      // Someone else signed in: they decide for themselves.
+      if (info.owner !== read(KEY)) { store(KEY, null); if (sub) await sub.unsubscribe(); return; }
+      await subscribe();
+      sessionStorage.setItem(SYNCED, "1");
+    }).catch(function () {});
+  });
 })();

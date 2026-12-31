@@ -81,6 +81,9 @@ const ENDPOINT_NAMES: Record<string, string> = {
   time_entries: "ثبت زمان",
   timer: "تایمر",
   hourly_cost: "نرخ ساعتی",
+  tasks: "کار عمومی",
+  payouts: "صورت‌حساب دستمزد",
+  auto_publish: "انتشار خودکار",
   shoots: "برنامه تصویربرداری",
   equipment: "تجهیزات",
   brand_kit: "کیت برند",
@@ -98,6 +101,10 @@ const ENDPOINT_NAMES: Record<string, string> = {
 };
 
 const ACTION_NAMES: Record<string, string> = {
+  done: "انجام",
+  reopen: "باز کردن دوباره‌ی",
+  pay: "پرداخت",
+  unpay: "لغو پرداخت",
   add: "افزودن",
   edit: "ویرایش",
   update: "ویرایش",
@@ -131,7 +138,7 @@ const ACTION_NAMES: Record<string, string> = {
 
 const PAGE_NAMES: Record<string, string> = {
   "/dashboard": "داشبورد",
-  "/depot": "دپوی محتوا",
+  "/depot": "تابلوی محتوا",
   "/archive": "آرشیو محتوا",
   "/calendar": "تقویم محتوایی",
   "/smart-events": "تقویم هوشمند",
@@ -146,7 +153,11 @@ const PAGE_NAMES: Record<string, string> = {
   "/recycle_bin": "سطل زباله",
   "/finance": "امور مالی",
   "/collections": "مجموعه‌ها",
-  "/my-projects": "پروژه‌های من",
+  "/my-projects": "کارهای من",
+  "/tasks": "کارهای عمومی",
+  "/team-chat": "گفت‌وگوی تیم",
+  "/payouts": "تسویه با همکاران",
+  "/guide": "راهنمای کار",
   "/quick-fill": "تکمیل سریع کارت‌ها",
   "/media": "کتابخانه دارایی‌ها",
   "/templates": "قالب‌ها",
@@ -187,6 +198,8 @@ const SKIPPED_API = new Set([
   // Background bookkeeping, not something a person did on purpose.
   "/api/quick_fill_seen",
   "/api/my_ui_prefs",
+  "/api/team_messages",
+  "/api/push_subscription",
   "/api/check_assignment",
 ]);
 

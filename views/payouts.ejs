@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<%- include('partials/wf-head', { title: 'دستمزد همکاران' }) %>
+</head>
+<body>
+    <%- include('sidebar') %>
+    <main class="main-content">
+        <div class="page-header-container flex-responsive">
+            <div>
+                <h1 class="page-title"><i class=ai data-ic=receipt></i> <span><%= userPermissions.includes('finance') ? 'تسویه با همکاران' : 'دستمزد من' %></span></h1>
+                <p class="page-subtitle"><%= userPermissions.includes('finance') ? 'از زمان‌های ثبت‌شده صورت‌حساب بسازید و پرداخت را ثبت کنید.' : 'زمان‌های تسویه‌نشده و صورت‌حساب‌های پرداخت‌شده‌ی شما.' %></p>
+            </div>
+            
+        </div>
+        <div class="wf-page">
+            <div id="openBox"></div>
+            <div id="payList"></div>
+        </div>
+    </main>
+    <script src="assets/js/app.js"></script>
+    <script>
+        const MANAGE = <%= userPermissions.includes('finance') ? 'true' : 'false' %>;
+        const hours = (m) => fa(Math.round((m || 0) / 6) / 10);
+        let data = [];
+        async function load() {
+            const r = await api('/api/payouts');
+            if (!r) return;
+            data = r.data;
+            document.getElementById('openBox').innerHTML = '<div class="wf-card"><h3>' + (MANAGE ? 'زمان‌های تسویه‌نشده' : 'هنوز تسویه نشده') + '</h3>' + (r.open.length ? `<div class="wf-table-wrap"><table class="wf-table"><thead><tr>${MANAGE ? '<th>همکار</th>' : ''}<th>از تاریخ</th><th>ساعت</th><th>نرخ ساعتی</th><th>مبلغ</th>${MANAGE ? '<th></th>' : ''}</tr></thead><tbody>${r.open.map(o => `<tr>${MANAGE ? `<td><b>${escapeHtml(o.name)}</b></td>` : ''}<td>${fa(o.since)}</td><td>${hours(o.minutes)}</td><td>${o.rate ? money(o.rate) : '<span class="wf-chip amber">ثبت نشده</span>'}</td><td>${money(o.amount)}</td>${MANAGE ? `<td><button type="button" class="wf-btn sm primary" onclick="make(${o.colleague_id}, '${o.since}')">ساخت صورت‌حساب</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">زمان تسویه‌نشده‌ای نیست.</p>') + (MANAGE ? '<p class="muted" style="font-size:.8rem">نرخ ساعتی را در «زمان‌های من» ← «نرخ ساعتی همکاران» وارد کنید. برای کار پروژه‌ای بدون ساعت، با <button type="button" class="link-btn" onclick="make()">صورت‌حساب دستی</button> مبلغ را مستقیم بنویسید.</p>' : '') + '</div>';
+            document.getElementById('payList').innerHTML = data.map(p => `<div class="wf-card"><div class="wf-row between"><div><b>${escapeHtml(p.colleague_name)}</b> <span class="muted">${fa(p.from)} تا ${fa(p.to)}</span></div>
+                <div>${p.status === 'paid' ? statusChip('پرداخت شد ' + fa(p.paid_on), 'green') : statusChip('منتظر پرداخت', 'amber')} <b>${money(p.total)}</b></div></div>
+                <div class="wf-row" style="margin-top:10px"><button type="button" class="wf-btn sm" onclick="show(${p.id})">جزئیات و چاپ</button>${MANAGE ? (p.status === 'paid' ? `<button type="button" class="wf-btn sm" onclick="act(${p.id}, 'unpay', 'پرداخت لغو و هزینه‌اش از «امور مالی» حذف شود؟')">لغو پرداخت</button>` : `<button type="button" class="wf-btn sm success" onclick="pay(${p.id})">ثبت پرداخت</button><button type="button" class="wf-btn sm danger" onclick="act(${p.id}, 'delete', 'صورت‌حساب حذف و زمان‌هایش دوباره آزاد شوند؟')">حذف</button>`) : ''}</div></div>`).join('') || window.asvaEmpty({ icon: 'receipt', title: 'صورت‌حسابی نیست', text: MANAGE ? 'از جدول بالا برای یک همکار بسازید.' : 'صورت‌حساب‌های شما این‌جا می‌آید.' });
+        }
+        function bill(p) {
+            const row = (t, h, a) => `<tr><td>${escapeHtml(t)}</td><td>${h}</td><td>${money(a)}</td></tr>`;
+            return `<table class="wf-table"><thead><tr><th>شرح</th><th>ساعت</th><th>مبلغ (تومان)</th></tr></thead><tbody>${(p.items || []).map(i => row(i.title, hours(i.minutes), i.amount)).join('')}${(p.extras || []).map(x => row(x.title, '', x.amount)).join('')}</tbody><tfoot><tr><td><b>جمع</b></td><td>${hours(p.minutes)}</td><td><b>${money(p.total)}</b></td></tr></tfoot></table>`;
+        }
+        function show(id) {
+            const p = data.find(x => x.id == id);
+            const m = wfModal('صورت‌حساب ' + p.colleague_name, `<div id="billPrint"><p>${escapeHtml(p.colleague_name)} — ${fa(p.from)} تا ${fa(p.to)}${p.rate ? ' — نرخ ساعتی ' + money(p.rate) : ''}</p>${bill(p)}${p.note ? `<p>${escapeHtml(p.note)}</p>` : ''}${p.status === 'paid' ? `<p>پرداخت شد در ${fa(p.paid_on)}${p.reference ? ' — پیگیری: ' + escapeHtml(fa(p.reference)) : ''}</p>` : ''}</div><div class="wf-actions"><button type="button" class="wf-btn" id="billBtn"><i class=ai data-ic=printer></i> چاپ</button></div>`);
+            m.q('#billBtn').onclick = () => {
+                const w = window.open('', '_blank');
+                if (!w) return showToast('مرورگر جلوی باز شدن پنجره‌ی چاپ را گرفت', 'error');
+                w.document.write('<!DOCTYPE html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>صورت‌حساب</title><base href="' + document.baseURI + '"><link rel="stylesheet" href="assets/css/style.css"><style>body{background:#fff;color:#111;padding:30px;display:block}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:right}</style><h2>' + escapeHtml(<%- JSON.stringify(STUDIO_NAME).replace(/</g, '\\u003c') %>) + '</h2>' + m.q('#billPrint').innerHTML);
+                w.document.close(); setTimeout(() => w.print(), 400);
+            };
+        }
+        async function make(colleague, since) {
+            const people = ((await api('/api/get_colleagues', undefined, { quiet: true })) || {}).users || [];
+            const ym = jalaliYearMonth(), first = `${ym.year}/${String(ym.month).padStart(2, '0')}/01`;
+            const m = wfModal('ساخت صورت‌حساب', `
+                <label class="wf-label">همکار<select class="form-control" id="pWho">${optionList(people, 'id', 'full_name', colleague, '— انتخاب —')}</select></label>
+                <div class="wf-grid-2"><label class="wf-label">از<input class="form-control" id="pFrom" data-jdp value="${fa(since || first)}"></label><label class="wf-label">تا<input class="form-control" id="pTo" data-jdp value="${fa(todayJalali())}"></label></div>
+                <div id="pPrev"></div>
+                <b style="font-size:.9rem">مبلغ‌های دیگر</b> <small class="muted">پروژه‌ای، پاداش؛ برای کسر (مثلاً مساعده) عدد منفی بنویسید.</small>
+                <div id="pExtras"></div><button type="button" class="wf-btn sm" id="pAdd"><i class=ai data-ic=plus></i> سطر تازه</button>
+                <label class="wf-label" style="margin-top:12px">یادداشت<input class="form-control" id="pNote" maxlength="1000"></label>
+                <div class="wf-actions"><b id="pTotal"></b><button type="button" class="wf-btn primary" id="pSave">ساخت صورت‌حساب</button></div>`);
+            if (window.wfDatePickers) wfDatePickers();
+            let base = null;
+            const extras = () => [...m.q('#pExtras').children].map(r => ({ title: r.querySelector('[data-t]').value, amount: latin(r.querySelector('[data-a]').value).replace(/[,٬\s]/g, '') }));
+            const total = () => { m.q('#pTotal').textContent = 'جمع: ' + money((base ? base.amount : 0) + extras().reduce((s, x) => s + (Number(x.amount) || 0), 0)); };
+            const addRow = () => {
+                const d = document.createElement('div');
+                d.className = 'wf-row'; d.style.margin = '6px 0';
+                d.innerHTML = '<input class="form-control" data-t placeholder="شرح" style="flex:2" aria-label="شرح"><input class="form-control" data-a inputmode="text" placeholder="مبلغ (تومان)" style="flex:1" aria-label="مبلغ">';
+                m.q('#pExtras').appendChild(d); d.addEventListener('input', total); d.querySelector('input').focus();
+            };
+            m.q('#pAdd').onclick = addRow;
+            const preview = async () => {
+                base = null;
+                if (m.q('#pWho').value) {
+                    const r = await api(`/api/payout_preview?colleague_id=${m.q('#pWho').value}&from=${latin(m.q('#pFrom').value)}&to=${latin(m.q('#pTo').value)}`, undefined, { quiet: true });
+                    base = r && r.data;
+                }
+                m.q('#pPrev').innerHTML = !base ? '' : base.minutes ? bill({ ...base, total: base.amount }) + (base.rate ? '' : '<p class="wf-chip amber">نرخ ساعتی این همکار ثبت نشده است</p>') : '<p class="muted">در این بازه زمان تسویه‌نشده‌ای ندارد.</p>';
+                total();
+            };
+            ['#pWho', '#pFrom', '#pTo'].forEach(s => m.q(s).onchange = preview);
+            preview();
+            if (!colleague) addRow();
+            m.q('#pSave').onclick = async () => {
+                const r = await api('/api/payouts', { action: 'create', colleague_id: m.q('#pWho').value, from: latin(m.q('#pFrom').value), to: latin(m.q('#pTo').value), extras: extras().filter(x => x.amount), note: m.q('#pNote').value }, { success: 'صورت‌حساب ساخته شد' });
+                if (r) { m.close(); load(); }
+            };
+        }
+        function pay(id) {
+            const p = data.find(x => x.id == id);
+            const m = wfModal('ثبت پرداخت', `<p>${escapeHtml(p.colleague_name)} — ${money(p.total)} تومان</p><div class="wf-grid-2"><label class="wf-label">تاریخ پرداخت<input class="form-control" id="yDay" data-jdp value="${fa(todayJalali())}"></label><label class="wf-label">شماره پیگیری<input class="form-control" id="yRef"></label></div><p class="muted" style="font-size:.82rem">همین مبلغ در «هزینه‌ها» هم ثبت و به همکار خبر داده می‌شود.</p><div class="wf-actions"><button type="button" class="wf-btn success" id="yOk">پرداخت شد</button></div>`);
+            if (window.wfDatePickers) wfDatePickers();
+            m.q('#yOk').onclick = async () => { if (await api('/api/payouts', { action: 'pay', id, paid_on: latin(m.q('#yDay').value), reference: latin(m.q('#yRef').value) }, { success: 'پرداخت ثبت شد' })) { m.close(); load(); } };
+        }
+        async function act(id, action, question) { if (await customConfirm(question) && await api('/api/payouts', { action, id }, { success: 'انجام شد' })) load(); }
+        load();
+    </script>
+</body>
+</html>

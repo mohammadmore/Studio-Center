@@ -95,6 +95,7 @@ subRouter.post("/time_entries", (req: any, res) => {
     if (time_entries[idx].colleague_id != req.user.id && !hasPermission(req.user, "timesheet_report")) {
       return fail(res, 403, "عدم دسترسی");
     }
+    if (time_entries[idx].payout_id) return fail(res, 400, "این زمان در صورت‌حساب دستمزد آمده و قابل حذف نیست");
     time_entries.splice(idx, 1);
     saveDatabase();
     return res.json({ status: "success", message: "حذف شد" });

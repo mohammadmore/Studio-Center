@@ -3,6 +3,7 @@ import { archiveAuditLogs } from "./archive.js";
 import { nextId } from "./helpers.js";
 import { emitNotification } from "./socket.js";
 import { dispatchExternal } from "./notifiers.js";
+import { dispatchPush } from "./push.js";
 import { whenStored } from "../store/db.js";
 
 const MAX_AUDIT_LOGS = 2000;
@@ -10,16 +11,16 @@ const AUDIT_BATCH = 200;
 const MAX_NOTIFICATIONS = 1000;
 
 const STATUS_NAMES: Record<string, string> = {
-  raw: "ورودی خام",
+  raw: "ایده",
   todo: "در صف",
   doing: "در حال انجام",
   in_progress: "در حال انجام",
-  done: "تکمیل شده",
+  done: "تولید کامل",
   review: "ارزیابی استودیو",
   client_review: "ارزیابی کارفرما",
   needs_revision: "نیاز به بازبینی",
-  approved_by_client: "تایید کارفرما",
-  ready_to_publish: "آماده انتشار",
+  approved_by_client: "تاییدشده‌ی کارفرما",
+  ready_to_publish: "در نوبت انتشار",
   published: "منتشر شده",
   scheduled: "زمان‌بندی شده",
   archived: "آرشیو شده",
@@ -97,8 +98,11 @@ export function addNotification(
   };
   notifications.push(notification);
   emitNotification(notification);
-  // SMS, email and messengers wait until the change they tell about is stored.
-  whenStored(() => dispatchExternal(notification));
+  // Phones, SMS, email and messengers wait until the change they tell about is stored.
+  whenStored(() => {
+    dispatchExternal(notification);
+    dispatchPush(notification);
+  });
   if (notifications.length > MAX_NOTIFICATIONS) {
     notifications.splice(0, notifications.length - MAX_NOTIFICATIONS);
   }

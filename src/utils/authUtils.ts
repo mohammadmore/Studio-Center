@@ -19,7 +19,7 @@ export function getPermissionCategories() {
       id: "content",
       name: "مدیریت محتوا",
       permissions: [
-        { id: "depot", name: "دپوی محتوا", hint: "دیدن و ویرایش همه‌ی کارت‌های محتوا و ساخت کارت جدید" },
+        { id: "depot", name: "تابلوی محتوا", hint: "دیدن و ویرایش همه‌ی کارت‌های محتوا و ساخت کارت جدید" },
         { id: "collections", name: "مجموعه‌ها", hint: "دسته‌بندی محتواها در مجموعه‌ها" },
         { id: "archive", name: "آرشیو محتوا", hint: "محتواهای بایگانی‌شده" },
       ],
@@ -66,7 +66,7 @@ export function getPermissionCategories() {
       name: "تیم و مالی",
       permissions: [
         { id: "team", name: "تیم من", hint: "فهرست و اطلاعات همکاران" },
-        { id: "leaves", name: "مرخصی‌ها", hint: "ثبت و تایید مرخصی‌ها" },
+        { id: "leaves", name: "مرخصی‌ها", hint: "دیدن مرخصی‌ها کنار بار کاری تیم (ثبت مرخصی خود برای همه آزاد است)" },
         { id: "finance", name: "مالی", hint: "هزینه‌ها، درآمد و سود" },
         { id: "invoice", name: "فاکتور و پیش‌فاکتور", hint: "ساخت و ارسال فاکتور و پیش‌فاکتور" },
       ],

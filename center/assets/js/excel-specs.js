@@ -13,7 +13,7 @@
   var first = function (list, fallback) { return list && list.length ? list[0] : fallback; };
 
   // Same names and order as the board columns in the depot (src/routes/api_routes/contents.ts IMPORT_STATUSES).
-  var STATUSES = ["ورودی خام", "در صف انتظار", "در حال تولید", "ارزیابی استودیو", "ارزیابی کارفرما", "نیاز به اصلاح", "تکمیل شده", "تایید کارفرما", "آماده انتشار", "منتشر شده"];
+  var STATUSES = ["ایده", "در صف انتظار", "در حال تولید", "ارزیابی استودیو", "ارزیابی کارفرما", "نیاز به اصلاح", "تولید کامل", "تاییدشده‌ی کارفرما", "در نوبت انتشار", "منتشر شده"];
 
   // Depot → POST /api/bulk_import_contents
   X.define("contents", {
@@ -34,7 +34,7 @@
       { key: "project_manager", name: "مدیر پروژه", aliases: ["project_manager", "manager"], desc: "نام کامل یا نام کاربری یکی از همکاران.", values: function (c) { return names(c.colleagues, "full_name"); } },
       { key: "assigned_colleagues", name: "همکاران", aliases: ["همکاران (با کاما)", "تیم", "assigned_colleagues", "team"], desc: "نام کامل یا نام کاربری همکاران درگیر، با ویرگول جدا. به هر کدام اعلان ارجاع کار می‌رسد.", values: function (c) { return names(c.colleagues, "full_name"); } },
       { key: "stages", name: "مراحل تولید", aliases: ["مراحل تولید (با کاما)", "مراحل", "stages"], desc: "مراحل کار به ترتیب، با ویرگول جدا.", values: function (c) { return names(active(c.settings && c.settings.stages)); } },
-      { key: "status", name: "وضعیت", aliases: ["status"], desc: "ستونی از میز کار که کارت در آن قرار می‌گیرد. خالی یا نامعتبر = «ورودی خام».", values: STATUSES },
+      { key: "status", name: "وضعیت", aliases: ["status"], desc: "ستونی از میز کار که کارت در آن قرار می‌گیرد. خالی یا نامعتبر = «ایده».", values: STATUSES },
       { key: "publish_date", name: "تاریخ انتشار", aliases: ["تاریخ", "publish_date"], desc: "تاریخ شمسی به شکل سال/ماه/روز.", example: "1405/02/15" },
       { key: "publish_time", name: "ساعت انتشار", aliases: ["زمان انتشار", "ساعت", "publish_time"], desc: "ساعت و دقیقه، ۲۴ ساعته.", example: "18:00" },
       { key: "caption", name: "کپشن / توضیحات", aliases: ["کپشن", "توضیحات", "caption"], desc: "متن کپشن یا توضیح تولید." },
@@ -48,7 +48,7 @@
       var people = names(c.colleagues, "full_name");
       var stages = names(active(c.settings && c.settings.stages));
       return [
-        { title: "ویدیوی معرفی محصول جدید", org_name: org, collection: "کمپین بهار", content_type: first(types, "ویدیو"), publish_platforms: plats.slice(0, 2).join("، "), project_manager: first(people, ""), assigned_colleagues: people.slice(1, 3).join("، "), stages: stages.slice(0, 3).join("، "), status: "ورودی خام", publish_date: "1405/02/15", publish_time: "18:00", caption: "متن کپشن…", cover_link: "", video_link: "" },
+        { title: "ویدیوی معرفی محصول جدید", org_name: org, collection: "کمپین بهار", content_type: first(types, "ویدیو"), publish_platforms: plats.slice(0, 2).join("، "), project_manager: first(people, ""), assigned_colleagues: people.slice(1, 3).join("، "), stages: stages.slice(0, 3).join("، "), status: "ایده", publish_date: "1405/02/15", publish_time: "18:00", caption: "متن کپشن…", cover_link: "", video_link: "" },
         { title: "پوستر تخفیف ویژه", org_name: org, collection: "کمپین بهار", content_type: types[1] || first(types, "پوستر"), publish_platforms: first(plats, ""), project_manager: first(people, ""), assigned_colleagues: "", stages: stages.slice(0, 1).join("، "), status: "در صف انتظار", publish_date: "1405/02/20", publish_time: "12:30", caption: "", cover_link: "", video_link: "" },
       ];
     },

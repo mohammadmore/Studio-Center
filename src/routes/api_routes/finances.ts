@@ -171,6 +171,7 @@ subRouter.post("/save_expense", checkPermission("finance"), (req, res) => {
   }
   const existing = req.body.id ? expenses.find((e) => e.id == req.body.id) : null;
   if (req.body.id && !existing) return res.status(404).json({ status: "error", message: "هزینه یافت نشد" });
+  if (existing?.payout_id) return res.status(400).json({ status: "error", message: "این هزینه از «تسویه با همکاران» آمده است و همان‌جا ویرایش می‌شود" });
   if (date && !normalizeJalaliDate(date)) return res.status(400).json({ status: "error", message: "تاریخ هزینه نامعتبر است" });
   const fields = {
     description: String(description || "").trim().slice(0, 500) || "هزینه تولید محتوا",
@@ -187,6 +188,7 @@ subRouter.post("/save_expense", checkPermission("finance"), (req, res) => {
 subRouter.post("/delete_expense", checkPermission("finance"), (req: any, res) => {
   const idx = expenses.findIndex((e) => e.id == req.body.id);
   if (idx === -1) return res.status(404).json({ status: "error", message: "هزینه یافت نشد" });
+  if (expenses[idx].payout_id) return res.status(400).json({ status: "error", message: "این هزینه از «تسویه با همکاران» آمده است؛ پرداخت را همان‌جا لغو کنید" });
   const [row] = expenses.splice(idx, 1);
   const binId = moveToRecycleBin("expenses", row, `هزینه: ${row.description}`, req.user);
   saveDatabase();

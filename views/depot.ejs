@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <base href="<%= typeof BASE_URL !== 'undefined' ? BASE_URL + '/' : '/' %>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= STUDIO_NAME %> | میز کار دپو</title>
+    <title><%= STUDIO_NAME %> | تابلوی محتوا</title>
     
     <!-- فونت Vazirmatn و کتابخانه‌ها -->
     <link href="assets/css/style.css?v=6" rel="stylesheet">
@@ -31,11 +31,11 @@
 
 
     // ---- Column open/closed state ----
-    // Columns start collapsed. Columns the user opens are remembered in this
+    // Columns the user opens or closes are remembered in this
     // browser; while a search or filter is active, columns with results open.
     const OPEN_COLUMNS_KEY = 'asva-depot-open-columns';
     function getSavedOpenColumns() {
-        try { return JSON.parse(localStorage.getItem(OPEN_COLUMNS_KEY) || '[]'); } catch (e) { return []; }
+        try { return JSON.parse(localStorage.getItem(OPEN_COLUMNS_KEY)) || DEFAULT_OPEN_COLUMNS; } catch (e) { return DEFAULT_OPEN_COLUMNS; }
     }
     function setSavedOpenColumns(list) {
         try { localStorage.setItem(OPEN_COLUMNS_KEY, JSON.stringify(Array.from(new Set(list)))); } catch (e) {}
@@ -44,11 +44,14 @@
         return !!((document.getElementById('searchInput')?.value || '').trim() ||
             document.getElementById('orgFilter')?.value || document.getElementById('statusFilter')?.value ||
             document.getElementById('platformFilter')?.value || document.getElementById('typeFilter')?.value ||
-            document.getElementById('periodFilter')?.value || window.showMyTasks);
+            document.getElementById('periodFilter')?.value || document.getElementById('priorityFilter')?.value || window.showMyTasks);
     }
+    // Nothing remembered yet (first visit): the columns where work is going on start open.
+    const DEFAULT_OPEN_COLUMNS = ['raw', 'todo', 'in_progress', 'review', 'needs_revision'];
     function shouldOpenColumn(statusKey, count) {
         if (isFilterActive()) return count > 0;
-        return getSavedOpenColumns().includes(statusKey);
+        const firstVisit = (() => { try { return !localStorage.getItem(OPEN_COLUMNS_KEY); } catch (e) { return true; } })();
+        return getSavedOpenColumns().includes(statusKey) && (count > 0 || !firstVisit);
     }
     function rememberColumnState(col) {
         const key = col && col.dataset.status;
@@ -379,15 +382,15 @@ function toggleBatchFields() {
         container.innerHTML = `
             <label style="font-weight: bold; display: block; margin-bottom: 8px;">وضعیت جدید</label>
             <select id="batchStatusValue" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;">
-                <option value="raw">ورودی خام</option>
+                <option value="raw">ایده</option>
                 <option value="todo">در صف انتظار</option>
                 <option value="in_progress">در حال تولید</option>
                 <option value="review">ارزیابی استودیو</option>
                 <option value="client_review">ارزیابی کارفرما</option>
                 <option value="needs_revision">نیاز به اصلاح</option>
-                <option value="done">تکمیل شده</option>
-                <option value="approved_by_client">تایید کارفرما</option>
-                <option value="ready_to_publish">آماده انتشار</option>
+                <option value="done">تولید کامل</option>
+                <option value="approved_by_client">تاییدشده‌ی کارفرما</option>
+                <option value="ready_to_publish">در نوبت انتشار</option>
                 <option value="published">منتشر شده</option>
             </select>
         `;
@@ -790,7 +793,7 @@ async function submitBatchEdit() {
 >
   <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
   <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-</svg> <span>دپوی محتوا (میز کار استودیو)</span></h1>
+</svg> <span>تابلوی محتوا (میز کار استودیو)</span></h1>
             <p class="page-subtitle">مدیریت، ایده‌پردازی و بررسی وضعیت تمامی کارت‌های محتوایی</p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -810,15 +813,15 @@ async function submitBatchEdit() {
         </select>
         <select id="statusFilter" onchange="filterCards()" style="padding:14px; border:1px solid var(--border-color); border-radius:8px;">
             <option value="">همه وضعیت‌ها</option>
-            <option value="raw">ورودی خام</option>
+            <option value="raw">ایده</option>
             <option value="todo">در صف انتظار</option>
             <option value="in_progress">در حال تولید</option>
             <option value="review">ارزیابی استودیو</option>
             <option value="client_review">ارزیابی کارفرما</option>
             <option value="needs_revision">نیاز به اصلاح</option>
-            <option value="done">تکمیل شده</option>
-            <option value="approved_by_client">تایید کارفرما</option>
-            <option value="ready_to_publish">آماده انتشار</option>
+            <option value="done">تولید کامل</option>
+            <option value="approved_by_client">تاییدشده‌ی کارفرما</option>
+            <option value="ready_to_publish">در نوبت انتشار</option>
             <option value="published">منتشر شده</option>
         </select>
         <select id="platformFilter" onchange="filterCards()" style="padding:14px; border:1px solid var(--border-color); border-radius:8px;">
@@ -827,6 +830,11 @@ async function submitBatchEdit() {
         </select>
         <select id="typeFilter" onchange="filterCards()" style="padding:14px; border:1px solid var(--border-color); border-radius:8px;">
             <option value="">همه انواع محتوا</option>
+        </select>
+        <select id="priorityFilter" onchange="filterCards()" aria-label="اولویت" style="padding:14px; border:1px solid var(--border-color); border-radius:8px;">
+            <option value="">همه اولویت‌ها</option>
+            <option value="urgent">فوری</option>
+            <option value="high">مهم</option>
         </select>
         <select id="periodFilter" onchange="filterCards()" aria-label="بازه زمانی انتشار" style="padding:14px; border:1px solid var(--border-color); border-radius:8px;">
             <option value="">همه تاریخ‌ها</option>
@@ -1008,7 +1016,7 @@ async function submitBatchEdit() {
         </div>
 
         <div style="display: flex; gap: 12px; margin-top: 20px;">
-            <button id="btnSubmitExcel" class="btn-primary" style="flex: 2; padding: 12px;" onclick="submitExcelImport()" disabled><svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z'/><path d='m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07'/><path d='m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07'/></svg> تزریق و افزودن به دپوی محتوا</button>
+            <button id="btnSubmitExcel" class="btn-primary" style="flex: 2; padding: 12px;" onclick="submitExcelImport()" disabled><svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z'/><path d='m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07'/><path d='m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07'/></svg> تزریق و افزودن به تابلوی محتوا</button>
             <button type="button" class="btn-outline"  onclick="closeExcelModal()" style="flex: 1;">انصراف</button>
         </div>
     </div>
@@ -1151,15 +1159,15 @@ function drag(ev) {
 }
 
 const statusNames = {
-    'raw': 'ورودی خام',
+    'raw': 'ایده',
     'todo': 'در صف انتظار',
     'in_progress': 'در حال تولید',
     'review': 'ارزیابی استودیو',
     'client_review': 'ارزیابی کارفرما',
     'needs_revision': 'نیاز به اصلاح',
-    'done': 'تکمیل شده',
-    'approved_by_client': 'تایید کارفرما',
-    'ready_to_publish': 'آماده انتشار',
+    'done': 'تولید کامل',
+    'approved_by_client': 'تاییدشده‌ی کارفرما',
+    'ready_to_publish': 'در نوبت انتشار',
     'published': 'منتشر شده'
 };
 
@@ -1320,6 +1328,7 @@ function renderKanbanBoard(allItems) {
     const typeFilter = (document.getElementById('typeFilter')?.value || '');
     const periodFilter = document.getElementById('periodFilter')?.value || '';
     const period = window.periodRange ? window.periodRange(periodFilter) : null;
+    const priorityFilter = document.getElementById('priorityFilter')?.value || '';
     
     let items = (allItems || []).filter(item => {
         const text = item.title + ' ' + (item.org_name || '') + ' ' + (item.project_manager || '') + ' ' + (item.assigned_colleagues ? (Array.isArray(item.assigned_colleagues) ? item.assigned_colleagues.join(' ') : item.assigned_colleagues) : '') + ' ' + (item.collection_id ? window.asvaCollectionPath(item.collection_id) : '') + ' ' + item.id;
@@ -1346,22 +1355,25 @@ function renderKanbanBoard(allItems) {
             else matchesPeriod = !!d && d >= period.from && d <= period.to;
         }
         
-        return matchesTerm && matchesOrg && matchesStatus && matchesPlatform && matchesType && matchesMyTasks && matchesPeriod;
+        const matchesPriority = !priorityFilter || item.priority === priorityFilter;
+        return matchesPriority && matchesTerm && matchesOrg && matchesStatus && matchesPlatform && matchesType && matchesMyTasks && matchesPeriod;
     });
+    // Urgent cards come first in every column (the rest keep their order).
+    items = items.map((x, i) => [window.priorityRank(x.priority), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
 
     const board = document.getElementById('kanbanBoard');
     board.innerHTML = '';
 
     const statusesConfig = [
-        { id: 'raw', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg> <span>ورودی خام</span></div>` },
+        { id: 'raw', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg> <span>ایده</span></div>` },
         { id: 'todo', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> <span>در صف انتظار</span></div>` },
         { id: 'in_progress', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"></path><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg> <span>در حال تولید</span></div>` },
         { id: 'review', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h6"></path><path d="M22 12h-6"></path><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m19.07 4.93-1.41 1.41"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path></svg> <span>ارزیابی استودیو</span></div>` },
         { id: 'client_review', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><circle cx="12" cy="10" r="2"></circle></svg> <span>ارزیابی کارفرما</span></div>` },
         { id: 'needs_revision', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> <span>نیاز به اصلاح</span></div>` },
-        { id: 'done', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="m9 12 2 2 4-4"></path></svg> <span>تکمیل شده</span></div>` },
-        { id: 'approved_by_client', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg> <span>تایید کارفرما</span></div>` },
-        { id: 'ready_to_publish', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> <span>آماده انتشار</span></div>` },
+        { id: 'done', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="m9 12 2 2 4-4"></path></svg> <span>تولید کامل</span></div>` },
+        { id: 'approved_by_client', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg> <span>تاییدشده‌ی کارفرما</span></div>` },
+        { id: 'ready_to_publish', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> <span>در نوبت انتشار</span></div>` },
         { id: 'published', title: `<div style="display:flex; align-items:center; gap:10px; font-size:1.15rem; font-weight:800;"><svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg> <span>منتشر شده</span></div>` }
     ];
 
@@ -1421,7 +1433,7 @@ function renderKanbanBoard(allItems) {
         if (colItems.length === 0 && statusKey === 'raw' && !window.isGroupedByOrg) {
             cardsHtml = `<div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 10px; text-align: center; margin-top: 10px;">
                 <svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5; margin-bottom:10px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                <div style="color: var(--text-gray); font-size: 0.9rem; font-weight:bold; margin-bottom:6px;">دپوی محتوا خالی است</div>
+                <div style="color: var(--text-gray); font-size: 0.9rem; font-weight:bold; margin-bottom:6px;">تابلوی محتوا خالی است</div>
                 <div style="color: var(--text-muted); font-size: 0.8rem; line-height: 1.5; margin-bottom: 15px;">برای شروع، محتوا‌های خود را به صورت تکی یا گروهی تزریق کنید.</div>
                 <div class="empty-cta">
                 <button type="button" class="btn-primary" onclick="openExcelModal()">
@@ -1457,7 +1469,7 @@ function renderKanbanBoard(allItems) {
                     let completed = item.completed_stages || [];
                     let remaining = item.stages.filter(s => !completed.includes(s));
                     if (remaining.length === 0) {
-                        stagesHtml = `<div style="margin-top:8px; color: #16a34a; font-weight: bold; font-size: 0.85rem;"><svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> آماده انتشار</div>`;
+                        stagesHtml = `<div style="margin-top:8px; color: #16a34a; font-weight: bold; font-size: 0.85rem;"><svg style="pointer-events: none;" xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> در نوبت انتشار</div>`;
                     } else {
                         stagesHtml = '<div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px;">' + 
                              remaining.map(s => `<span style="background: rgba(128, 128, 128, 0.1); color: var(--text-gray); padding: 2px 6px; border-radius: 4px; font-size: 0.7rem;">${escapeHtml(s)}</span>`).join('') +
@@ -1497,7 +1509,7 @@ function renderKanbanBoard(allItems) {
                             ${item.org_logo ? `<img alt="" src="${escapeHtml(safeUrl(item.org_logo))}" style="width:24px; height:24px; border: 1px solid white; box-shadow: 0 1px 2px rgba(0,0,0,0.1); border-radius:50%; object-fit:cover;" loading="lazy">` : '<i class=ai data-ic=building-2></i>'} 
                             <span>${escapeHtml(item.org_name || 'بدون سازمان')}</span>
                         </div>
-                        <div style="font-size:1rem; font-weight:bold; color: var(--text-gray); line-height:1.4;">${escapeHtml(item.title)}</div>
+                        <div style="font-size:1rem; font-weight:bold; color: var(--text-gray); line-height:1.4;">${escapeHtml(item.title)} ${window.priorityChip(item.priority)}</div>
                         ${(() => { const path = item.collection_id ? window.asvaCollectionPath(item.collection_id) : ''; return path ? `<div class="card-col-path" title="${escapeHtml(path)}"><i class=ai data-ic=folder></i> ${escapeHtml(path)}</div>` : ''; })()}
                         ${stagesHtml}
                         <div style="margin-top: 8px; font-size: 0.75rem; color: var(--text-gray); display:flex; align-items:center; gap:4px;">
@@ -1604,7 +1616,7 @@ function renderKanbanBoard(allItems) {
                 let textStr = sConfig.title.replace(/<[^>]+>/g, '').trim();
                 
                 html += `
-                    <div class="kanban-column ${colItems.length && isFilterActive() ? '' : 'column-collapsed'}" style="display:flex; flex-direction:column; overflow:hidden; cursor:pointer;" data-title="${escapeHtml(textStr)}" ondrop="drop(event, '${statusKey}')" ondragover="allowDrop(event)" onclick="if(this.classList.contains('column-collapsed') && !event.target.closest('button')) toggleColumnCollapse(this.querySelector('.col-toggle-btn'))">
+                    <div class="kanban-column ${colItems.length && shouldOpenColumn(statusKey, colItems.length) ? '' : 'column-collapsed'}" style="display:flex; flex-direction:column; overflow:hidden; cursor:pointer;" data-title="${escapeHtml(textStr)}" ondrop="drop(event, '${statusKey}')" ondragover="allowDrop(event)" onclick="if(this.classList.contains('column-collapsed') && !event.target.closest('button')) toggleColumnCollapse(this.querySelector('.col-toggle-btn'))">
                         <div class="column-header" onclick="handleHeaderClick(event, this)" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; padding: 12px 16px; border-bottom: 1px solid var(--border-color); background: rgba(128,128,128,0.02);">
                             <span class="col-title-text">${sConfig.title}</span>
                             <div style="display: flex; align-items: center; gap: 8px;">
@@ -1736,7 +1748,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.wfSavedViews({
         page: 'depot',
         container: document.getElementById('savedViewsBox'),
-        fields: ['searchInput', 'orgFilter', 'statusFilter', 'platformFilter', 'typeFilter', 'periodFilter'],
+        fields: ['searchInput', 'orgFilter', 'statusFilter', 'platformFilter', 'typeFilter', 'periodFilter', 'priorityFilter'],
         getExtra: () => ({ myTasks: !!window.showMyTasks, grouped: !!window.isGroupedByOrg }),
         setExtra: (x) => {
             if (!!x.myTasks !== !!window.showMyTasks) window.toggleMyTasks();
@@ -1873,7 +1885,7 @@ setTimeout(() => {
         const submitBtn = document.getElementById('btnSubmitExcel');
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق و افزودن به دپوی محتوا`;
+            submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق و افزودن به تابلوی محتوا`;
         }
     }
     window.resetExcelImport = resetExcelImport;
@@ -1917,7 +1929,7 @@ setTimeout(() => {
             const org = r.org_name || 'بدون برند';
             const type = r.content_type || ((window.allSettings?.content_type || [])[0]?.setting_key) || '-';
             const pm = r.project_manager || '-';
-            const status = r.status || 'ورودی خام';
+            const status = r.status || 'ایده';
             const date = [r.publish_date, r.publish_time].filter(Boolean).join(' ') || '-';
 
             const tr = document.createElement('tr');
@@ -1939,7 +1951,7 @@ setTimeout(() => {
 
         const submitBtn = document.getElementById('btnSubmitExcel');
         submitBtn.disabled = false;
-        submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق ${rows.length} محتوا به دپو`;
+        submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق ${rows.length} محتوا به تابلوی محتوا`;
     }
 
     async function submitExcelImport() {
@@ -1958,19 +1970,19 @@ setTimeout(() => {
             const result = await res.json();
 
             if (result.status === 'success') {
-                if (window.showToast) window.showToast(result.message || 'محتوا‌ها با موفقیت وارد دپو شدند');
+                if (window.showToast) window.showToast(result.message || 'محتوا‌ها با موفقیت وارد تابلوی محتوا شدند');
                 closeExcelModal();
                 loadDepot();
             } else {
                 if (window.showToast) window.showToast(result.message || 'خطا در افزودن محتوا‌ها', 'error');
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق ${parsedExcelRows.length} محتوا به دپو`;
+                submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق ${parsedExcelRows.length} محتوا به تابلوی محتوا`;
             }
         } catch (e) {
             console.error('Error submitting excel import:', e);
             if (window.showToast) window.showToast('خطا در ارتباط با سرور', 'error');
             submitBtn.disabled = false;
-            submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق ${parsedExcelRows.length} محتوا به دپو`;
+            submitBtn.innerHTML = `<svg style="pointer-events: none;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 4px;"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 3.82-13 1.5 1.5 0 0 0-2.18 2.06c2.81 3.2 4.09 7.42 4.09 11.75v1.07"/><path d="m9 18 3 3a22 22 0 0 0 13-3.82 1.5 1.5 0 0 0-2.06-2.18c-3.2 2.81-7.42 4.09-11.75 4.09h-1.07"/></svg> تزریق ${parsedExcelRows.length} محتوا به تابلوی محتوا`;
         }
     }
     window.submitExcelImport = submitExcelImport;

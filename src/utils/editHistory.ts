@@ -12,7 +12,7 @@ import { tidyCard } from "./tidy.js";
 /** Always growing, or written by others at any time: never part of an undo. */
 const NEVER = new Set([
   "id", "created_at", "activity_log", "activity_archived", "version_history", "comments", "thread", "attachments",
-  "review_versions", "client_reviews", "client_review_undo", "client_comment", "caption_approval", "deliverables",
+  "review_versions", "auto_publish", "client_reviews", "client_review_undo", "client_comment", "caption_approval", "deliverables",
   "delivered_at", "platform_metrics", "platform_links",
 ]);
 /** Objects compared entry by entry, so a later edit of one stage does not block the others. */

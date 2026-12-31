@@ -154,7 +154,7 @@
     const $ = (id) => document.getElementById(id);
     const fa = (v) => window.toPersianDigits ? window.toPersianDigits(String(v)) : String(v);
     const esc = (v) => window.escapeHtml(v == null ? '' : String(v));
-    const STATUS = { raw: 'ورودی خام', todo: 'در صف انتظار', doing: 'در حال تولید', in_progress: 'در حال تولید', review: 'ارزیابی استودیو', client_review: 'ارزیابی کارفرما', needs_revision: 'نیاز به اصلاح', done: 'تکمیل شده', approved_by_client: 'تایید کارفرما', ready_to_publish: 'آماده انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده' };
+    const STATUS = { raw: 'ایده', todo: 'در صف انتظار', doing: 'در حال تولید', in_progress: 'در حال تولید', review: 'ارزیابی استودیو', client_review: 'ارزیابی کارفرما', needs_revision: 'نیاز به اصلاح', done: 'تولید کامل', approved_by_client: 'تاییدشده‌ی کارفرما', ready_to_publish: 'در نوبت انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده' };
     const ICON = { content_type: 'tag', collection: 'folder', project_manager: 'user', stages: 'list-checks', team: 'users', stage_owners: 'user', publish_date: 'calendar-days', platforms: 'smartphone', caption: 'notebook-pen', media: 'link' };
     // Values that make sense to repeat on the next cards of the same brand.
     const SHAREABLE = ['content_type', 'collection', 'project_manager', 'stages', 'team', 'platforms'];

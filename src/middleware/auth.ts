@@ -127,6 +127,8 @@ const CLIENT_API_ROUTES = [
   "/check_auth",
   "/get_notifications",
   "/read_notifications",
+  "/push_subscription",
+  "/push_test",
   "/get_smart_events_monthly",
   "/add_client_events",
   "/get_client_data",

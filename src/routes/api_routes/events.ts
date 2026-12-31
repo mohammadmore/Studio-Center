@@ -688,7 +688,7 @@ subRouter.post("/confirm_events", checkPermission("smart-events"), (req: any, re
   saveDatabase();
   res.json({
     status: "success",
-    message: count + " مناسبت با موفقیت تایید و به عنوان کارت خام به دپوی تولید استودیو ارسال شد!",
+    message: count + " مناسبت با موفقیت تایید و به عنوان کارت خام به تابلوی تولید استودیو ارسال شد!",
   });
 });
 

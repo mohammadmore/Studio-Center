@@ -46,29 +46,83 @@
     panel.className = "wf-panel";
     var versions = it.review_versions || [];
     var tabs = [
-      ["stages", "مراحل و مسئولان"],
+      ["stages", "مراحل تولید"],
       ["versions", "نسخه‌ها" + (versions.length ? " (" + window.fa(versions.length) + ")" : "")],
       ["captions", "کپشن‌ها"],
       ["delivery", "تحویل نهایی"],
       ["time", "زمان"],
     ];
+    if (can(CONTENT_PERMS)) tabs.push(["publish", "انتشار خودکار"]);
     if (it.brief) tabs.push(["brief", "بریف کارفرما"]);
     panel.innerHTML = '<h3>گردش کار</h3><div class="wf-tabs" role="tablist">' + tabs.map(function (t) {
       return '<button type="button" role="tab" class="wf-tab' + (t[0] === currentTab ? " active" : "") + '" data-tab="' + t[0] + '">' + e(t[1]) + "</button>";
     }).join("") + '</div><div id="wfPane"></div>';
-    var collab = document.getElementById("collabHubWrapper");
-    if (collab) host.insertBefore(panel, collab);
+    var collab = document.getElementById("collabHubWrapper"), slot = document.getElementById("wfPanelSlot");
+    if (slot) slot.appendChild(panel);
+    else if (collab) host.insertBefore(panel, collab);
     else host.appendChild(panel);
     panel.querySelectorAll(".wf-tab").forEach(function (b) {
       b.onclick = function () { currentTab = b.getAttribute("data-tab"); window.renderWorkflowPanel(id); };
     });
     if (!tabs.some(function (t) { return t[0] === currentTab; })) currentTab = "stages";
     var pane = panel.querySelector("#wfPane");
-    ({ stages: stagesPane, versions: versionsPane, captions: captionsPane, delivery: deliveryPane, time: timePane, brief: briefPane })[currentTab](it, pane);
+    ({ stages: stagesPane, versions: versionsPane, captions: captionsPane, delivery: deliveryPane, time: timePane, brief: briefPane, publish: publishPane })[currentTab](it, pane);
     if (window.wfDatePickers) window.wfDatePickers();
+    window.renderMyWork(id);
   };
 
+  // ---------- my work (the first thing in the card) ----------
+  /** Which open stages of the card are this user's, and the next step to take. */
+  window.renderMyWork = function (id) {
+    var box = document.getElementById("myWorkBox"), it = item(id), me = window.ASVA_ME || {};
+    if (!box || !it) return;
+    var plan = it.stage_plan || {}, done = it.completed_stages || [], today = window.todayJalali();
+    var open = (it.stages || []).filter(function (s) { return done.indexOf(s) === -1; });
+    var mine = open.filter(function (s) { return plan[s] && plan[s].owner_id == me.id; });
+    var timer = window.asvaRunningTimer, timing = timer && timer.content_id == it.id;
+    var inTeam = it.project_manager === me.full_name || (it.assigned_colleagues || []).indexOf(me.full_name) !== -1 ||
+      Object.keys(plan).some(function (s) { return plan[s] && plan[s].owner_id == me.id; });
+    var timerBtn = timing
+      ? '<button type="button" class="wf-btn danger" data-my="stop"><i class=ai data-ic=circle-stop></i> توقف زمان</button>'
+      : '<button type="button" class="wf-btn" data-my="start"><i class=ai data-ic=play></i> شروع زمان</button>';
+    var versionBtn = '<button type="button" class="wf-btn" data-my="version"><i class=ai data-ic=upload></i> ارسال نسخه</button>';
+    var html = "";
+    if (it.status === "needs_revision" && inTeam) html += '<div class="my-work-note"><i class=ai data-ic=undo-2></i> این کار برای اصلاح برگشته است. بعد از اصلاح، نسخه‌ی تازه را بفرستید.</div>';
+    if (mine.length) {
+      html += mine.map(function (s) {
+        var due = plan[s].due_date, late = due && due < today;
+        return '<div class="my-work-row"><div><b>' + e(s) + "</b>" + (due ? '<small class="' + (late ? "late" : "") + '">' + (late ? "موعد گذشته: " : "موعد ") + window.fa(due) + "</small>" : "<small>بدون موعد</small>") + "</div>" +
+          '<button type="button" class="wf-btn primary" data-my="done" data-stage="' + e(s) + '"><i class=ai data-ic=check></i> تمام شد</button></div>';
+      }).join("") + '<div class="wf-row">' + timerBtn + versionBtn + "</div>";
+    } else if (inTeam) {
+      var next = open[0], owner = next && plan[next] && plan[next].owner_id ? colleagueName(plan[next].owner_id) : "";
+      html += '<div class="muted">' + (next ? "مرحله‌ی بعدی «" + e(next) + "» است" + (owner ? " و مسئولش " + e(owner) + " است." : " و هنوز مسئول ندارد.") : (it.stages || []).length ? "همه‌ی مرحله‌ها تمام شده است." : "برای این کار مرحله‌ای تعریف نشده است.") + "</div>" +
+        '<div class="wf-row">' + timerBtn + versionBtn + "</div>";
+    } else if (open.length) {
+      var o = plan[open[0]] && plan[open[0]].owner_id ? colleagueName(plan[open[0]].owner_id) : "";
+      html += '<div class="muted">مرحله‌ی فعلی: <b>' + e(open[0]) + "</b>" + (o ? " — " + e(o) : " — بدون مسئول") + "</div>";
+    }
+    box.className = html ? "my-work" : "";
+    box.innerHTML = html ? "<h4><i class=ai data-ic=target></i> " + (inTeam ? "کار من" : "الان کجای کاریم") + "</h4>" + html : "";
+    box.querySelectorAll("[data-my]").forEach(function (b) {
+      b.onclick = async function () {
+        var act = b.getAttribute("data-my");
+        if (act === "version") { currentTab = "versions"; window.renderWorkflowPanel(id); return newVersionModal(it); }
+        b.disabled = true;
+        if (act === "done") return window.toggleStage(id, b.getAttribute("data-stage"), true, null).finally(function () { b.disabled = false; });
+        var r = await window.api("/api/timer", act === "start" ? { action: "start", content_id: it.id, stage: mine[0] || "" } : { action: "stop" }, { success: act === "start" ? "تایمر شروع شد" : "زمان ثبت شد" });
+        b.disabled = false;
+        if (r) { await window.asvaTimerRefresh(); if (currentTab === "time") window.renderWorkflowPanel(id); }
+      };
+    });
+  };
+  document.addEventListener("asva:timer", function () {
+    if (window.currentEditingContentId && document.getElementById("myWorkBox")) window.renderMyWork(window.currentEditingContentId);
+  });
+
   // ---------- stages ----------
+  // The owners' and due dates' fields open on request; ticking a stage needs none of them.
+  var planningId = null;
   /** Stages ticked in the card's open edit form count here right away (not saved yet). */
   function draftStages(it) {
     var boxes = document.querySelectorAll('#detailsContent input[name="edit_stages"]');
@@ -105,32 +159,46 @@
     var stages = draftStages(it);
     var unsavedStages = !sameList(stages, it.stages);
     if (!stages.length) {
-      pane.innerHTML = '<div class="wf-empty-sm">برای این محتوا مرحله تولیدی تعریف نشده است. در «ویرایش کلی» از «مراحل تولید لازم» مرحله‌ها را تیک بزنید؛ همین‌جا ظاهر می‌شوند.</div>';
+      pane.innerHTML = '<div class="wf-empty-sm">برای این محتوا مرحله تولیدی تعریف نشده است. در «ویرایش کارت» از «مراحل تولید لازم» مرحله‌ها را تیک بزنید؛ همین‌جا ظاهر می‌شوند.</div>';
       return;
     }
     var plan = it.stage_plan || {};
     var done = it.completed_stages || [];
     var editable = can(CONTENT_PERMS) || (window.ASVA_ME && it.project_manager === window.ASVA_ME.full_name);
     var today = window.todayJalali();
+    var planned = Object.keys(plan).some(function (s) { return plan[s] && (plan[s].owner_id || plan[s].due_date); });
+    var defaults = window.collectionDefaults && window.collectionDefaults.of(it.collection_id);
+    var canPlan = editable;
+    editable = canPlan && (!!window.currentContentEditMode || planningId === it.id || (!planned && !!(defaults && defaults.stage_owners)));
     pane.innerHTML = stages.map(function (s, i) {
       var p = plan[s] || {};
       var isDone = done.indexOf(s) !== -1;
       var late = !isDone && p.due_date && p.due_date < today;
       var chip = isDone ? window.statusChip("تکمیل", "green") : late ? window.statusChip("عقب افتاده", "red") : p.due_date ? window.statusChip("موعد " + window.fa(p.due_date), "blue") : "";
       return '<div class="wf-stage-row" data-stage="' + i + '" data-name="' + e(s) + '">' +
-        '<div class="wf-row between"><b>' + window.fa(i + 1) + ". " + e(s) + "</b>" + chip + "</div>" +
+        '<div class="wf-row between">' + (unsavedStages || window.currentContentEditMode ? "<b>" + window.fa(i + 1) + ". " + e(s) + "</b>"
+          : '<label class="stage-tick"><input type="checkbox" data-tick="' + i + '"' + (isDone ? " checked" : "") + '><span class="stage-name' + (isDone ? " done" : "") + '">' + e(s) + '</span><span class="stage-busy muted"></span></label>') + chip + "</div>" +
         (editable
           ? '<div class="wf-row">' +
             '<select class="form-control" data-f="owner" aria-label="مسئول ' + e(s) + '">' + window.optionList(colleagues(), "id", "full_name", p.owner_id, "— مسئول —") + "</select>" +
             '<input class="form-control" data-f="due" data-jdp placeholder="موعد تحویل" aria-label="موعد ' + e(s) + '" value="' + e(p.due_date || "") + '">' +
             '<input class="form-control" data-f="hours" type="number" min="0" step="0.5" placeholder="ساعت تخمینی" aria-label="ساعت تخمینی ' + e(s) + '" value="' + e(p.estimated_hours || "") + '">' +
             "</div>"
-          : '<div class="muted" style="font-size:.85rem">' + (p.owner_id ? "مسئول: " + e(colleagueName(p.owner_id)) : "بدون مسئول") + (p.estimated_hours ? " — " + window.fa(p.estimated_hours) + " ساعت" : "") + "</div>") +
+          : '<div class="muted" style="font-size:.85rem">' + (p.owner_id ? "مسئول: " + e(colleagueName(p.owner_id)) + (window.ASVA_ME && p.owner_id == window.ASVA_ME.id ? " (شما)" : "") : "بدون مسئول") + (p.estimated_hours ? " — " + window.fa(p.estimated_hours) + " ساعت" : "") + "</div>") +
         "</div>";
     }).join("") +
-      (unsavedStages ? '<p class="muted" style="font-size:.8rem;margin-top:8px;color:#b45309"><i class=ai data-ic=info></i> مراحلی که در فرم «ویرایش کلی» تیک زده‌اید هنوز ذخیره نشده‌اند؛ با دکمه‌ی زیر همراه مسئولان و موعدها ذخیره می‌شوند.</p>' : "") +
+      (unsavedStages ? '<p class="muted" style="font-size:.8rem;margin-top:8px;color:#b45309"><i class=ai data-ic=info></i> مراحلی که در فرم «ویرایش کارت» تیک زده‌اید هنوز ذخیره نشده‌اند؛ با دکمه‌ی زیر همراه مسئولان و موعدها ذخیره می‌شوند.</p>' : "") +
+      (!window.currentContentEditMode ? '<div class="wf-actions">' +
+        (stages.some(function (s) { return done.indexOf(s) === -1; }) ? '<button type="button" class="wf-btn sm" id="wfAllDone"><i class=ai data-ic=check></i> همه مراحل انجام شد</button>' : "") +
+        (canPlan && !editable ? '<button type="button" class="wf-btn sm" id="wfPlanOpen"><i class=ai data-ic=users></i> ' + (planned ? "تغییر مسئول و موعد" : "تعیین مسئول و موعد") + "</button>" : "") + "</div>" : "") +
       (editable ? '<div class="wf-actions"><button type="button" class="wf-btn primary" id="wfSavePlan">ذخیره مسئولان و موعدها' + (unsavedStages ? " (و مراحل)" : "") + '</button></div>' : "") +
       '<p class="muted" style="font-size:.78rem;margin-top:8px">با تیک خوردن هر مرحله، مسئول مرحله بعد خودکار خبردار می‌شود. یک روز مانده به موعد یادآوری و پس از موعد به مدیر پروژه ارجاع داده می‌شود.</p>';
+    pane.querySelectorAll("[data-tick]").forEach(function (cb) {
+      cb.onchange = function (ev) { ev.stopPropagation(); window.toggleStage(it.id, stages[Number(cb.getAttribute("data-tick"))], cb.checked, cb); };
+    });
+    var all = pane.querySelector("#wfAllDone"), open = pane.querySelector("#wfPlanOpen");
+    if (all) all.onclick = function () { window.toggleAllStages(it.id, all); };
+    if (open) open.onclick = function () { planningId = it.id; window.renderWorkflowPanel(it.id); };
     // The collection's default owners are offered on stages that have none (confirm each).
     var cd = editable && window.collectionDefaults && window.collectionDefaults.of(it.collection_id);
     if (cd && cd.stage_owners) {
@@ -170,6 +238,7 @@
           if (teamBox && window.cardTeamHtml) teamBox.innerHTML = window.cardTeamHtml(it);
         }
         showWarnings(res.warnings);
+        planningId = null;
         window.renderWorkflowPanel(it.id);
       }
     };
@@ -380,6 +449,72 @@
     };
   }
 
+  // ─── Publishing by itself ───
+  async function publishPane(it, pane) {
+    pane.innerHTML = '<div class="muted">در حال بارگذاری…</div>';
+    var res = await window.api("/api/auto_publish?id=" + it.id, undefined, { quiet: true });
+    if (!pane.isConnected) return;
+    if (!res) { pane.innerHTML = '<div class="muted">بارگذاری نشد.</div>'; return; }
+    drawPublish(it, pane, res.data);
+  }
+
+  function drawPublish(it, pane, d) {
+    var STATE = { queued: ["در نوبت ارسال", "blue"], sending: ["در حال ارسال…", "blue"], done: ["منتشر شد", "green"], failed: ["ناموفق", "red"] };
+    var when = d.scheduled ? window.fa(d.publish_date + " ساعت " + d.publish_time) : "";
+    var rows = d.platforms.map(function (p, i) {
+      var st = p.published ? STATE.done : p.state ? STATE[p.state.status] : null;
+      var link = p.state && p.state.link;
+      var busy = p.state && (p.state.status === "sending" || p.state.status === "queued");
+      return '<div class="ap-row"><label><input type="checkbox" class="ap-pick" value="' + i + '"' + (p.chosen ? " checked" : "") + (p.problem || p.published ? " disabled" : "") + "> <b>" + e(p.name) + "</b></label>" +
+        (st ? window.statusChip(st[0], st[1]) : "") +
+        (link ? '<a href="' + e(window.safeUrl(link)) + '" target="_blank" rel="noopener noreferrer">دیدن پست</a>' : "") +
+        (!p.problem && !p.published && !busy && d.card_ready ? '<button type="button" class="wf-btn sm" data-now="' + i + '"><i class=ai data-ic=send></i> همین حالا</button>' : "") +
+        (p.problem && !p.published ? '<div class="ap-note">' + e(p.problem) + "</div>" : "") +
+        (p.state && p.state.status === "failed" && !p.published ? '<div class="ap-note bad">' + e(p.state.error || "") + "</div>" : "") + "</div>";
+    }).join("");
+    var line = d.enabled
+      ? '<div class="ap-line on"><i class=ai data-ic=rocket></i> روشن است' + (when ? "؛ زمان انتشار: " + when : "") + (d.card_ready ? "" : "<br>کارت هنوز تایید نشده است. تا «تاییدشده‌ی کارفرما» یا «در نوبت انتشار» نشود، چیزی فرستاده نمی‌شود.") + "</div>"
+      : '<div class="ap-line">پست در تاریخ و ساعت انتشار کارت' + (when ? " (" + when + ")" : "") + " خودکار فرستاده می‌شود، به شرط اینکه کارت تایید شده باشد.</div>";
+    var usable = d.platforms.some(function (p) { return !p.problem && !p.published; });
+    pane.innerHTML = line +
+      (d.platforms.length ? rows : '<div class="muted">برای این کارت شبکه‌ای انتخاب نشده است؛ از «ویرایش کارت» انتخاب کنید.</div>') +
+      '<div class="ap-note">فایل‌هایی که فرستاده می‌شود: ' + (d.media.length ? d.media.map(function (m) { return e(m.name); }).join("، ") : "فقط متن کپشن") + "</div>" +
+      (!d.scheduled ? '<div class="ap-note bad">تاریخ و ساعت انتشار کارت مشخص نیست.</div>' : "") +
+      '<div class="wf-actions">' +
+      (usable ? '<button type="button" class="wf-btn primary" id="apOn"><i class=ai data-ic=clock></i> ' + (d.enabled ? "ذخیره" : "روشن کردن") + "</button>" : "") +
+      (d.enabled ? '<button type="button" class="wf-btn" id="apOff">خاموش کردن</button>' : "") + "</div>";
+    var chosen = function () { return Array.prototype.map.call(pane.querySelectorAll(".ap-pick:checked"), function (c) { return d.platforms[Number(c.value)].name; }); };
+    var post = async function (body, ok) {
+      var r = await window.api("/api/auto_publish", Object.assign({ id: it.id }, body), { success: ok });
+      if (r && pane.isConnected) drawPublish(it, pane, r.data);
+      return r;
+    };
+    var on = pane.querySelector("#apOn"), off = pane.querySelector("#apOff");
+    if (on) on.onclick = function () { post({ action: "save", enabled: true, platforms: chosen() }, "انتشار خودکار روشن شد"); };
+    if (off) off.onclick = function () { post({ action: "save", enabled: false, platforms: chosen() }, "انتشار خودکار خاموش شد"); };
+    pane.querySelectorAll("[data-now]").forEach(function (b) {
+      b.onclick = async function () {
+        var p = d.platforms[Number(b.getAttribute("data-now"))];
+        if (!(await window.customConfirm("«" + it.title + "» همین حالا در " + p.name + " برای همه منتشر شود؟"))) return;
+        if (await post({ action: "now", platform: p.name }, "در حال ارسال…")) followPublish(it, pane, 0);
+      };
+    });
+    if (d.platforms.some(function (p) { return p.state && (p.state.status === "sending" || p.state.status === "queued"); })) followPublish(it, pane, 0);
+  }
+
+  var following = null;
+  function followPublish(it, pane, tries) {
+    clearTimeout(following);
+    following = setTimeout(async function () {
+      if (!pane.isConnected || !pane.querySelector(".ap-line") || tries > 60) return;
+      var r = await window.api("/api/auto_publish?id=" + it.id, undefined, { quiet: true });
+      if (!r || !pane.isConnected || !pane.querySelector(".ap-line")) return;
+      var busy = r.data.platforms.some(function (p) { return p.state && (p.state.status === "sending" || p.state.status === "queued"); });
+      if (busy) return followPublish(it, pane, tries + 1);
+      drawPublish(it, pane, r.data);
+    }, 3000);
+  }
+
   // ---------- time ----------
   async function timePane(it, pane) {
     pane.innerHTML = '<div class="wf-empty-sm">در حال بارگذاری…</div>';
@@ -442,6 +577,8 @@
     if (!window.ASVA_ME || !window.ASVA_ME.id) return;
     var res = await window.api("/api/time_entries?content_id=-1", undefined, { quiet: true });
     var t = res && res.running_timer;
+    window.asvaRunningTimer = t || null;
+    document.dispatchEvent(new CustomEvent("asva:timer"));
     var bar = document.getElementById("asvaTimerBar");
     if (!t) { if (bar) bar.remove(); clearInterval(timerTick); return; }
     if (!bar) {

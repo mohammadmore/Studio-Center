@@ -580,7 +580,7 @@
                 <p style="color: var(--text-gray); margin-bottom:15px;">نوع محتوا: <strong id="sugType"></strong> | موضوع: <strong id="sugTopic"></strong></p>
                 <input type="hidden" id="currentSuggestionId">
                 
-                <label style="font-weight: bold;">انتخاب از دپو برای این سازمان:</label>
+                <label style="font-weight: bold;">انتخاب از تابلوی محتوا برای این سازمان:</label>
                 <div id="sugDepotList" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: rgba(128, 128, 128, 0.05); margin-top: 10px; margin-bottom: 15px;">
                 </div>
                 
@@ -699,7 +699,7 @@
                 </select>
 
                 <div id="existingContentsSection" style="display: none; flex-direction: column; gap: 10px;">
-                    <label style="font-weight: bold;">انتخاب از محتوا‌های موجود دپو (منتشر نشده)</label>
+                    <label style="font-weight: bold;">انتخاب از محتوا‌های موجود تابلوی محتوا (منتشر نشده)</label>
                     <input type="text" id="searchOrgContents" placeholder="جست‌وجو..." onkeyup="filterOrgContents()" style="padding: 10px; border: 1px solid #ddd; border-radius: 8px;">
                     <div id="orgContentsList" style="max-height: 150px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: rgba(128, 128, 128, 0.05);">
                     </div>
@@ -711,7 +711,7 @@
                 </div>
                 <div id="newContentSection" style="display: none; flex-direction: column; gap: 10px; margin-top: 5px;">
                     <div style="text-align: right; margin-bottom: 5px;">
-                        <button type="button" onclick="window.showDepotList()" style="background: none; border: none; color: var(--text-gray); font-size: 0.9rem; cursor: pointer; text-decoration: underline;"><i class=ai data-ic=arrow-right></i> بازگشت به انتخاب از دپو</button>
+                        <button type="button" onclick="window.showDepotList()" style="background: none; border: none; color: var(--text-gray); font-size: 0.9rem; cursor: pointer; text-decoration: underline;"><i class=ai data-ic=arrow-right></i> بازگشت به انتخاب از تابلوی محتوا</button>
                     </div>
                 <label style="font-weight: bold; color: var(--primary-color);">ایجاد محتوای کاملاً جدید</label>
                 <input type="text" id="newScheduleTitle" placeholder="عنوان محتوای جدید" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
@@ -1039,7 +1039,7 @@
                         return aMatch - bMatch;
                     });
                     if (available.length === 0) {
-                        list.innerHTML = '<div style="padding:10px; text-align:center; color: var(--text-gray);">محتوای آزادی در دپو یافت نشد.</div>';
+                        list.innerHTML = '<div style="padding:10px; text-align:center; color: var(--text-gray);">محتوای آزادی در تابلوی محتوا یافت نشد.</div>';
                     } else {
                         (available || []).forEach(c => {
                             list.insertAdjacentHTML('beforeend', `
@@ -1342,7 +1342,7 @@
                                             ${ev.collection_id && window.asvaCollectionPath(ev.collection_id) ? `<span style="font-size:0.78rem; font-weight:normal; color:var(--text-gray);"><i class=ai data-ic=folder></i> ${escapeHtml(window.asvaCollectionPath(ev.collection_id))}</span>` : ''}
                                         </div>
                                         <span style="background: ${ev.status === 'published' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(128,128,128,0.1)'}; color: ${ev.status === 'published' ? '#16a34a' : 'var(--text-gray)'}; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold;">
-                                            ${escapeHtml(window.STATUS_LABELS_FA[ev.status] || 'ورودی خام')}
+                                            ${escapeHtml(window.STATUS_LABELS_FA[ev.status] || 'ایده')}
                                         </span>
                                     </div>
                                     
@@ -1470,7 +1470,7 @@
                                 ${item.topic ? `<span class="popup-content-type" class="topic-badge"><i class=ai data-ic=target></i> ${escapeHtml(item.topic)}</span>` : ''}
                             </div>
                             <div class="popup-item-footer">
-                                <span>${item.status === 'published' ? `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> منتشر شده` : `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M5 22h14'/><path d='M5 2h14'/><path d='M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22'/><path d='M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2'/></svg> ${escapeHtml(window.STATUS_LABELS_FA[item.status] || 'ورودی خام')}`}</span>
+                                <span>${item.status === 'published' ? `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M20 6 9 17l-5-5'/></svg> منتشر شده` : `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M5 22h14'/><path d='M5 2h14'/><path d='M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22'/><path d='M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2'/></svg> ${escapeHtml(window.STATUS_LABELS_FA[item.status] || 'ایده')}`}</span>
                                 ${item.project_manager ? `<span><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/></svg> ${escapeHtml(item.project_manager)}</span>` : ''}
                             </div>
                         </div>`;

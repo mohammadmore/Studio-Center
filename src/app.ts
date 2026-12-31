@@ -10,6 +10,7 @@ import morgan from "morgan";
 import path from "path";
 import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
+import pwaRouter from "./routes/pwa.js";
 import apiRouter from "./routes/api.js";
 import mediaRouter from "./routes/media.js";
 import viewsRouter from "./routes/views.js";
@@ -91,6 +92,8 @@ function prepareHtml(html: string) {
   html = addBasePath(html);
   const core =
     (BASE ? `<script>window.ASVA_BASE=${JSON.stringify(BASE)};</script>` : "") +
+    `<link rel="manifest" href="${BASE}/manifest.webmanifest"><link rel="apple-touch-icon" href="${BASE}/assets/icons/apple-touch-icon.png">` +
+    `<meta name="theme-color" content="#6366f1"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">` +
     `<script src="${BASE}/assets/js/core.js?v=${ASSET_VERSION}"></script>`;
   // Glass layer and the shared button look; placed last in <head> so they win over page styles.
   // The studio's main colour (the letterhead colour) tints the glass backdrop.
@@ -285,6 +288,7 @@ export function createApp() {
     );
     next();
   });
+  app.use("/", pwaRouter);
   app.use(express.static(path.join(config.appRoot, "center"), { index: false, cacheControl: false }));
   // Ordinary saves are small; only uploads sent as text (images, fonts) and imports can be big.
   const bigBody = /^\/api\/(upload_|bulk_|import|restore_|quick_fill)/;
@@ -301,7 +305,7 @@ export function createApp() {
   // Fresh data for every request (another process may have changed it), and every change
   // under the shared write lock, stored before the response is sent (see store/db.ts).
   app.use(async (req: any, res: any, next) => {
-    const write = !["GET", "HEAD", "OPTIONS"].includes(req.method) && !/^\/api\/(upload_|fetch_live_stats\b|backups\/uploads\b)/.test(req.path);
+    const write = !["GET", "HEAD", "OPTIONS"].includes(req.method) && !/^\/api\/(upload_|fetch_live_stats\b|push_test\b|backups\/uploads\b)/.test(req.path);
     try {
       if (!write) {
         await syncFromStorage();
@@ -388,7 +392,7 @@ export function createApp() {
     next();
   });
 
-  const CACHE_NEUTRAL_API = /^\/api\/(login|logout|upload_|timer|heartbeat|mark_notification|read_notification)/;
+  const CACHE_NEUTRAL_API = /^\/api\/(login|logout|upload_|timer|heartbeat|push_|mark_notification|read_notification)/;
   app.use(auditRequest);
   app.use((req, res, next) => {
     // Routers rewrite req.url while handling, so remember the path the request came in on.

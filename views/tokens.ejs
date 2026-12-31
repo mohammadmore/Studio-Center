@@ -58,8 +58,14 @@
             <input type="text" class="global-search-input" data-target="#tokenContainer" placeholder="جست‌وجوی سریع (کلمه مورد نظر را تایپ کنید)..." style="flex: 1; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit;">
         </div>
     
-            <p style="color: var(--text-gray);">توکن حساب‌های کارفرماها و تاریخ انقضای آن‌ها. انتشار پست دستی است؛ این توکن‌ها فقط برای دریافت آمار به کار می‌روند.</p>
+            <p style="color: var(--text-gray);">توکن حساب‌های کارفرماها و تاریخ انقضای آن‌ها. این توکن‌ها برای دریافت آمار و «انتشار خودکار» به کار می‌روند. انتشار خودکار فقط برای کارت‌هایی انجام می‌شود که در خود کارت روشن شده باشد.</p>
             <p style="color: var(--text-gray); font-size: 0.85rem;">آمار پست‌ها با این توکن‌ها خودکار دریافت می‌شود: اینستاگرام (توکن Meta Graph با دسترسی instagram_basic و instagram_manage_insights) و یوتیوب (کلید API). آمار آپارات و کانال‌های عمومی تلگرام بدون توکن خوانده می‌شود. آمار پست‌های ۶۰ روز اخیر هر شب به‌روز می‌شود.</p>
+            <details style="color: var(--text-gray); font-size: 0.85rem; line-height: 2;"><summary style="cursor:pointer; font-weight:700;">برای انتشار خودکار چه چیزی لازم است؟</summary>
+            <ul style="margin:6px 0; padding-inline-start:20px;">
+                <li><b>تلگرام و بله:</b> یک ربات بسازید، آن را مدیر کانال کنید، توکن ربات را به‌عنوان «توکن دسترسی» و شناسه‌ی کانال (مثل <span dir="ltr">@channel</span>) را به‌عنوان «نام اکانت» وارد کنید. هر فایل تا ۵۰ مگابایت.</li>
+                <li><b>اینستاگرام:</b> حساب باید Business یا Creator باشد و توکن Meta دسترسی instagram_content_publish (یا instagram_business_content_publish) داشته باشد. اینستاگرام فایل را از سایت شما برمی‌دارد، پس آدرس https سایت در «اعلان‌های خارجی و گردش کار» لازم است.</li>
+                <li>هاست باید به این سرویس‌ها دسترسی داشته باشد؛ از هاست‌های داخل ایران معمولاً فقط بله در دسترس است.</li>
+            </ul></details>
         </div>
 
         
@@ -166,7 +172,7 @@ setTimeout( async () => {
             if (res) loadTokens();
         }
         async function deleteToken(id, name) {
-            if (!(await window.customConfirm('اتصال ' + name + ' حذف شود؟ دریافت خودکار آمار این حساب متوقف می‌شود.'))) return;
+            if (!(await window.customConfirm('اتصال ' + name + ' حذف شود؟ دریافت خودکار آمار و انتشار خودکار این حساب متوقف می‌شود.'))) return;
             const res = await window.api('/api/delete_token', { id }, { success: 'اتصال حذف شد' });
             if (res) loadTokens();
         }

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<%- include('partials/wf-head', { title: 'کارهای عمومی' }) %>
+</head>
+<body>
+    <%- include('sidebar') %>
+    <main class="main-content">
+        <div class="page-header-container flex-responsive">
+            <div>
+                <h1 class="page-title"><i class=ai data-ic=circle-check></i> <span>کارهای عمومی</span></h1>
+                <p class="page-subtitle">کارهایی که به محتوای خاصی مربوط نیستند: خرید تجهیزات، جلسه، هماهنگی و …</p>
+            </div>
+            <button type="button" class="wf-btn primary" onclick="editTask()"><i class=ai data-ic=plus></i> کار تازه</button>
+        </div>
+        <div class="wf-page">
+            <div class="wf-tabs" role="tablist" id="taskTabs">
+                <button type="button" class="wf-tab active" data-scope="mine">کارهای من</button>
+                <% if (userPermissions.includes('workload')) { %><button type="button" class="wf-tab" data-scope="all">همه‌ی تیم</button><% } %>
+                <button type="button" class="wf-tab" data-scope="done">انجام‌شده</button>
+            </div>
+            <div id="taskList" class="task-list"></div>
+        </div>
+    </main>
+    <script src="assets/js/app.js"></script>
+    <script>
+        let scope = 'mine', list = [], people = [], orgs = [];
+        const box = document.getElementById('taskList');
+        document.querySelectorAll('#taskTabs .wf-tab').forEach(b => b.onclick = () => {
+            document.querySelectorAll('#taskTabs .wf-tab').forEach(x => x.classList.toggle('active', x === b));
+            scope = b.dataset.scope;
+            load();
+        });
+        async function load() {
+            const res = await api('/api/tasks?' + (scope === 'done' ? 'status=done' : 'scope=' + scope));
+            list = (res && res.data) || [];
+            const today = todayJalali();
+            box.innerHTML = list.map(t => {
+                const late = t.status !== 'done' && t.due_date && t.due_date < today;
+                const who = t.assignee_id == ASVA_ME.id ? (t.created_by == ASVA_ME.id ? '' : 'از طرف ' + t.creator_name) : 'مسئول: ' + (t.assignee_name || '—');
+                return `<div class="wf-card task-item ${t.status === 'done' ? 'is-done' : ''}" data-id="${t.id}">
+                    <label class="task-check"><input type="checkbox" ${t.status === 'done' ? 'checked' : ''} onchange="toggleTask(${t.id}, this)" aria-label="انجام شد: ${escapeHtml(t.title)}"></label>
+                    <div class="task-body"><b>${escapeHtml(t.title)}</b> ${window.priorityChip(t.priority)}
+                        ${t.note ? `<p>${escapeHtml(t.note)}</p>` : ''}
+                        <small class="muted">${[who, t.org_name].filter(Boolean).map(escapeHtml).join(' — ')} ${t.due_date ? `<span class="wf-chip ${late ? 'red' : 'blue'}">${late ? 'موعد گذشته: ' : 'موعد '}${fa(t.due_date)}</span>` : ''}</small></div>
+                    ${t.can_manage ? `<div class="wf-row"><button type="button" class="wf-btn sm" onclick="editTask(${t.id})">ویرایش</button><button type="button" class="wf-btn sm danger" onclick="removeTask(${t.id})">حذف</button></div>` : ''}
+                </div>`;
+            }).join('') || window.asvaEmpty({ icon: 'circle-check', title: scope === 'done' ? 'هنوز کاری انجام نشده' : 'کار بازی نیست', text: 'با «کار تازه» برای خودتان یا همکارتان کار بسازید.' });
+        }
+        async function toggleTask(id, cb) {
+            const ok = await api('/api/tasks', { action: cb.checked ? 'done' : 'reopen', id }, { success: cb.checked ? 'انجام شد' : 'دوباره باز شد' });
+            if (ok) load(); else cb.checked = !cb.checked;
+        }
+        async function removeTask(id) {
+            if (await customConfirm('این کار حذف شود؟') && await api('/api/tasks', { action: 'delete', id }, { success: 'حذف شد' })) load();
+        }
+        async function editTask(id) {
+            if (!people.length) people = ((await api('/api/get_colleagues', undefined, { quiet: true })) || {}).users || [];
+            if (!orgs.length) orgs = ((await api('/api/get_orgs', undefined, { quiet: true })) || {}).data || [];
+            const t = list.find(x => x.id == id) || { assignee_id: ASVA_ME.id, priority: 'normal' };
+            const team = people.some(p => p.id == ASVA_ME.id) ? people : [{ id: ASVA_ME.id, full_name: ASVA_ME.full_name || 'من' }, ...people];
+            const m = wfModal(id ? 'ویرایش کار' : 'کار تازه', `
+                <label class="wf-label">چه کاری؟ *<input class="form-control" id="tTitle" maxlength="200" value="${escapeHtml(t.title || '')}"></label>
+                <label class="wf-label">توضیح<textarea class="form-control" id="tNote" maxlength="3000">${escapeHtml(t.note || '')}</textarea></label>
+                <div class="wf-grid-2">
+                    <label class="wf-label">مسئول<select class="form-control" id="tWho">${optionList(team, 'id', 'full_name', t.assignee_id)}</select></label>
+                    <label class="wf-label">موعد<input class="form-control" id="tDue" data-jdp autocomplete="off" value="${escapeHtml(fa(t.due_date || ''))}"></label>
+                    <label class="wf-label">اولویت<select class="form-control" id="tPri">${optionList(window.PRIORITIES, 'id', 'name', t.priority)}</select></label>
+                    <label class="wf-label">برند (اختیاری)<select class="form-control" id="tOrg">${optionList(orgs, 'id', 'org_name', t.org_id, '— هیچ‌کدام —')}</select></label>
+                </div>
+                <div class="wf-actions"><button type="button" class="wf-btn primary" id="tSave">ذخیره</button></div>`);
+            if (window.wfDatePickers) wfDatePickers();
+            m.q('#tSave').onclick = async () => {
+                const r = await api('/api/tasks', { action: 'save', id: id || undefined, title: m.q('#tTitle').value, note: m.q('#tNote').value, assignee_id: m.q('#tWho').value, due_date: latin(m.q('#tDue').value), priority: m.q('#tPri').value, org_id: m.q('#tOrg').value }, { success: 'ذخیره شد' });
+                if (r) { m.close(); load(); }
+            };
+            m.q('#tTitle').focus();
+        }
+        load();
+        if (new URLSearchParams(location.search).get('new')) editTask();
+    </script>
+</body>
+</html>

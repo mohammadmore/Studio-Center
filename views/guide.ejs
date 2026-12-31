@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<%- include('partials/wf-head', { title: 'راهنمای کار' }) %>
+<style>.guide-sec > summary { cursor: pointer; min-height: 32px; } .guide-sec ul { margin: 10px 0 0; padding-inline-start: 22px; line-height: 2; } .guide-flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .85rem; }</style>
+</head>
+<body>
+    <%- include('sidebar') %>
+    <main class="main-content">
+        <div class="page-header-container flex-responsive"><div>
+            <h1 class="page-title"><i class=ai data-ic=life-buoy></i> <span>راهنمای کار</span></h1>
+            <p class="page-subtitle">هر بخش را که لازم دارید باز کنید؛ خواندن همه‌اش پنج دقیقه است.</p>
+        </div></div>
+        <div class="wf-page">
+            <div class="wf-card" id="deviceCard"><h3>گوشی من</h3><div id="deviceBody" class="wf-row"></div></div>
+            <div class="wf-card"><h3>هر محتوا چه مسیری را طی می‌کند؟</h3><div class="guide-flow" id="flow"></div></div>
+<details class="wf-card guide-sec"><summary><i class=ai data-ic=target></i> <b>یک روز کاری</b></summary><ul><li>صفحه‌ی «کارهای من» را باز کنید؛ عقب‌افتاده‌ها و کارهای امروز بالای صفحه است.</li><li>روی ▶ بزنید تا زمان شروع شود و دوباره بزنید تا ثبت شود.</li><li>کار که تمام شد ✓ را بزنید؛ مسئول مرحله‌ی بعد خودکار خبردار می‌شود.</li><li>اگر اشتباهی ✓ زدید، «برگرداندن» را در پیام پایین صفحه بزنید.</li></ul></details>
+
+<details class="wf-card guide-sec"><summary><i class=ai data-ic=notebook-pen></i> <b>کارت محتوا</b></summary><ul><li>بالای کارت بخش «کار من» است: مرحله‌ی شما، موعد و دکمه‌ی تمام شد.</li><li>«ارسال نسخه» فایل را برای تایید داخلی یا کارفرما می‌فرستد؛ نسخه‌های قبلی می‌مانند.</li><li>لینک فایل و کپشن در بخش «فایل و کپشن» است و مشخصات و تاریخچه هر کدام در بخش خودشان.</li><li>پایین کارت می‌توانید با @ نام همکار را بیاورید تا خبردار شود.</li></ul></details>
+
+<details class="wf-card guide-sec"><summary><i class=ai data-ic=undo-2></i> <b>وقتی کار برمی‌گردد</b></summary><ul><li>کارت‌های برگشتی در «برگشته از کارفرما» دیده می‌شوند و متن نظر کارفرما همان‌جاست.</li><li>در زبانه‌ی «نسخه‌ها» نظر روی ثانیه‌ی ویدیو یا نقطه‌ی تصویر را ببینید و بعد از اصلاح نسخه‌ی تازه بفرستید.</li></ul></details>
+
+<details class="wf-card guide-sec"><summary><i class=ai data-ic=message-circle></i> <b>کارهای عمومی و گفت‌وگوی تیم</b></summary><ul><li>کاری که مربوط به محتوایی نیست (خرید، جلسه) را در «کارهای عمومی» بسازید و برایش مسئول و موعد بگذارید.</li><li>گفت‌وگوی روزانه در «گفت‌وگوی تیم» است؛ کارفرما آن را نمی‌بیند.</li></ul></details>
+
+<details class="wf-card guide-sec"><summary><i class=ai data-ic=receipt></i> <b>مرخصی و دستمزد</b></summary><ul><li>درخواست مرخصی را خودتان در «مرخصی من» ثبت کنید و نتیجه را همان‌جا ببینید.</li><li>اگر جانشین انتخاب کنید، بعد از تایید، کارهایتان در آن روزها به او سپرده می‌شود و بعد برمی‌گردد.</li><li>صورت‌حساب دستمزد از زمان‌های ثبت‌شده ساخته می‌شود و در «دستمزد من» است.</li></ul></details>
+
+<% if (userPermissions.includes('depot')) { %><details class="wf-card guide-sec"><summary><i class=ai data-ic=folders></i> <b>مدیریت محتوا</b></summary><ul><li>در «تابلوی محتوا» کارت را بکشید و در ستون بعدی بگذارید، یا داخل کارت «بعدی» را بزنید.</li><li>برای هر کارت اولویت بگذارید؛ «فوری»ها بالای ستون و در کارهای امروز مسئولشان می‌آیند.</li><li>مسئول و موعد هر مرحله را با «تعیین مسئول و موعد» در زبانه‌ی «مراحل تولید» بگذارید.</li><li>اگر حساب شبکه وصل باشد، در زبانه‌ی «انتشار خودکار» کارت می‌توانید بگذارید پست سر وقت خودش منتشر شود.</li></ul></details><% } %>
+
+<% if (userPermissions.includes('finance')) { %><details class="wf-card guide-sec"><summary><i class=ai data-ic=receipt></i> <b>مدیریت مالی</b></summary><ul><li>در «تسویه با همکاران» از زمان‌های تسویه‌نشده صورت‌حساب بسازید؛ با ثبت پرداخت، هزینه‌اش خودکار ثبت می‌شود.</li></ul></details><% } %>
+
+        </div>
+    </main>
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.getElementById('flow').innerHTML = CARD_STATUSES.map(s => '<span class="wf-chip" title="' + escapeHtml(s.hint) + '">' + escapeHtml(s.name) + '</span>').join(' ← ');
+        async function device() {
+            const st = window.asvaPush ? await window.asvaPush.state() : 'unsupported';
+            const inst = window.asvaPush && window.asvaPush.canInstall();
+            document.getElementById('deviceBody').innerHTML =
+                (st === 'on' ? '<span class="wf-chip green">اعلان این دستگاه روشن است</span><button type="button" class="wf-btn sm" onclick="asvaPush.test()">پیام آزمایشی</button><button type="button" class="wf-btn sm" onclick="asvaPush.disable().then(device)">خاموش کردن</button>'
+                    : st === 'off' ? '<button type="button" class="wf-btn primary" onclick="asvaPush.enable().then(device)"><i class=ai data-ic=bell></i> روشن کردن اعلان این دستگاه</button>'
+                    : st === 'denied' ? '<span class="muted">اعلان در مرورگر بسته شده است؛ از تنظیمات سایت در مرورگر آن را باز کنید.</span>'
+                    : st === 'install' ? '<span class="muted">در آیفون اول برنامه را نصب کنید و از آیکن آن وارد شوید تا اعلان فعال شود.</span>'
+                    : '<span class="muted">این مرورگر اعلان گوشی را پشتیبانی نمی‌کند (سایت باید با https باز شود).</span>') +
+                (inst ? '<button type="button" class="wf-btn" onclick="asvaPush.install()"><i class=ai data-ic=smartphone></i> نصب روی صفحه‌ی اصلی</button>' : '');
+        }
+        document.addEventListener('asva:install-ready', device);
+        device();
+    </script>
+</body>
+</html>

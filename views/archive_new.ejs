@@ -462,15 +462,15 @@
         }
         
         function translateStatus(s) {
-            if(s === 'raw' || s === 'raw_event') return 'ورودی خام';
+            if(s === 'raw' || s === 'raw_event') return 'ایده';
             if(s === 'todo') return 'در صف انتظار';
             if(s === 'in_progress' || s === 'doing') return 'در حال تولید';
             if(s === 'review') return 'ارزیابی استودیو';
             if(s === 'client_review') return 'ارزیابی کارفرما';
             if(s === 'needs_revision') return 'نیاز به اصلاح';
-            if(s === 'done') return 'تکمیل شده';
-            if(s === 'approved_by_client') return 'تایید کارفرما';
-            if(s === 'ready_to_publish') return 'آماده انتشار';
+            if(s === 'done') return 'تولید کامل';
+            if(s === 'approved_by_client') return 'تاییدشده‌ی کارفرما';
+            if(s === 'ready_to_publish') return 'در نوبت انتشار';
             if(s === 'published') return 'منتشر شده';
             if(s === 'archived') return 'آرشیو شده';
             return s;

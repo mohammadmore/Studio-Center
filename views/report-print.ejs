@@ -245,13 +245,13 @@ html[data-report-theme="plain"] .bar-row .track, html[data-report-theme="plain"]
     var safeColor = function (c) { return /^#[0-9a-f]{3,8}$/i.test(String(c || "").trim()) ? String(c).trim() : ""; };
     var $ = function (id) { return document.getElementById(id); };
 
-    var STATUS_ORDER = ["ورودی خام", "در صف انتظار", "در حال تولید", "ارزیابی استودیو", "ارزیابی کارفرما", "نیاز به اصلاح", "تکمیل شده", "تایید کارفرما", "آماده انتشار", "منتشر شده"];
-    var STATUS_CODE = { raw: "ورودی خام", todo: "در صف انتظار", in_progress: "در حال تولید", doing: "در حال تولید", review: "ارزیابی استودیو", client_review: "ارزیابی کارفرما", needs_revision: "نیاز به اصلاح", done: "تکمیل شده", approved_by_client: "تایید کارفرما", ready_to_publish: "آماده انتشار", published: "منتشر شده" };
-    var STATUS_COLOR = { "ورودی خام": "#94a3b8", "در صف انتظار": "#64748b", "در حال تولید": "#f59e0b", "ارزیابی استودیو": "#8b5cf6", "ارزیابی کارفرما": "#ec4899", "نیاز به اصلاح": "#ef4444", "تکمیل شده": "#14b8a6", "تایید کارفرما": "#06b6d4", "آماده انتشار": "#3b82f6", "منتشر شده": "#22c55e" };
+    var STATUS_ORDER = ["ایده", "در صف انتظار", "در حال تولید", "ارزیابی استودیو", "ارزیابی کارفرما", "نیاز به اصلاح", "تولید کامل", "تاییدشده‌ی کارفرما", "در نوبت انتشار", "منتشر شده"];
+    var STATUS_CODE = { raw: "ایده", todo: "در صف انتظار", in_progress: "در حال تولید", doing: "در حال تولید", review: "ارزیابی استودیو", client_review: "ارزیابی کارفرما", needs_revision: "نیاز به اصلاح", done: "تولید کامل", approved_by_client: "تاییدشده‌ی کارفرما", ready_to_publish: "در نوبت انتشار", published: "منتشر شده" };
+    var STATUS_COLOR = { "ایده": "#94a3b8", "در صف انتظار": "#64748b", "در حال تولید": "#f59e0b", "ارزیابی استودیو": "#8b5cf6", "ارزیابی کارفرما": "#ec4899", "نیاز به اصلاح": "#ef4444", "تولید کامل": "#14b8a6", "تاییدشده‌ی کارفرما": "#06b6d4", "در نوبت انتشار": "#3b82f6", "منتشر شده": "#22c55e" };
     var PALETTE = ["#6366f1", "#ec4899", "#14b8a6", "#f59e0b", "#3b82f6", "#8b5cf6", "#22c55e", "#ef4444", "#06b6d4", "#84cc16"];
     // Black & white: shades far enough apart to tell apart on paper, never as light as the track.
     var GRAYS = ["#111827", "#6b7280", "#a3a3a3", "#374151", "#8b8b8b", "#1f2937", "#9ca3af", "#4b5563", "#b0b0b0", "#525252"];
-    var DONE_STATES = ["منتشر شده", "تکمیل شده", "تایید کارفرما", "آماده انتشار"];
+    var DONE_STATES = ["منتشر شده", "تولید کامل", "تاییدشده‌ی کارفرما", "در نوبت انتشار"];
 
     // ───────── Letterhead settings ─────────
     var FIELDS = { lhName: "report_name", lhSubtitle: "report_subtitle", lhPhone: "report_phone", lhEmail: "report_email", lhWebsite: "report_website", lhAddress: "report_address", lhTitle: "report_title", lhFooter: "report_footer", lhAccent: "report_accent" };
@@ -418,7 +418,7 @@ html[data-report-theme="plain"] .bar-row .track, html[data-report-theme="plain"]
             } else {
                 html += '<div class="table-card"><table class="list"><thead><tr><th>#</th><th>عنوان محتوا</th><th>نوع</th><th>اجزا</th><th>وضعیت</th><th>پلتفرم‌ها</th><th>تاریخ انتشار</th></tr></thead><tbody>' +
                     list.map(function (c, i) {
-                        var st = c.status_label || STATUS_CODE[c.status || "raw"] || c.status || "ورودی خام";
+                        var st = c.status_label || STATUS_CODE[c.status || "raw"] || c.status || "ایده";
                         var col = STATUS_COLOR[st] || "#64748b";
                         return '<tr><td class="n">' + fa(i + 1) + '</td><td class="title">' + esc(c.title || "بدون عنوان") + '</td><td>' + esc(c.content_type || "—") + '</td><td>' + fa(c.total_components || 1) + '</td>' +
                             '<td><span class="pill" style="background:' + col + '1f; color:' + col + '; border-color:' + col + '55">' + esc(st) + '</span></td>' +

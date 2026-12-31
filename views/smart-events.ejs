@@ -433,7 +433,7 @@
     
     <div style="margin-top: 15px; display: flex; gap: 10px; justify-content: flex-end;">
         <button class="btn-danger"  onclick="openDeleteBatchModal()" style="background: var(--error-color);"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M3 6h18'/><path d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/><path d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/><line x1='10' x2='10' y1='11' y2='17'/><line x1='14' x2='14' y1='11' y2='17'/></svg> حذف مناسبت‌های انتخاب شده</button>
-        <button class="btn-primary" onclick="openConfirmModal()" style="">ارسال مناسبت‌های انتخاب شده به دپو</button>
+        <button class="btn-primary" onclick="openConfirmModal()" style="">ارسال مناسبت‌های انتخاب شده به تابلوی محتوا</button>
     </div>
 
 </div>
@@ -575,7 +575,7 @@
     <div class="modal-overlay" id="confirmModal">
         <div class="modal-box">
             <h2 style="color: var(--error-color); margin-bottom: 15px;"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/><path d='M12 9v4'/><path d='M12 17h.01'/></svg> آیا مطمئن هستید؟</h2>
-            <p style="color: var(--text-gray); margin-bottom: 25px; line-height: 1.6;">پس از تایید، این مناسبت‌ها مستقیماً به عنوان <strong>کارت‌های خام</strong> وارد دپوی تولید استودیو می‌شوند.</p>
+            <p style="color: var(--text-gray); margin-bottom: 25px; line-height: 1.6;">پس از تایید، این مناسبت‌ها مستقیماً به عنوان <strong>کارت‌های خام</strong> وارد تابلوی تولید استودیو می‌شوند.</p>
             <div style="display: flex; gap: 10px;">
                 <button class="btn-primary" id="finalBtn" style="flex: 1; background: var(--success-color);" onclick="finalSubmit()">بله، تایید می‌کنم</button>
                 <button type="button" class="btn-outline"  onclick="closeConfirmModal()" style="flex: 1;">انصراف</button>

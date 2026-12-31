@@ -1,9 +1,9 @@
-<!-- پاپ‌آپ شناسنامه محتوا -->
+<!-- پاپ‌آپ کارت محتوا -->
 <div class="side-drawer-overlay" id="detailsModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); z-index: 9999999 !important; justify-content: flex-start; align-items: stretch;" onclick="if(event.target===this) window.closeDetailsModal()">
     <div class="side-drawer" style="background: var(--card-bg); width: 100%; max-width: min(680px, 100vw); box-sizing: border-box; ; height: 100%; position: absolute; left: 0; top: 0; box-shadow: 4px 0 24px rgba(0,0,0,0.15); display: flex; flex-direction: column; transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); border-right: 1px solid var(--border-color); overflow-y: auto; padding: 25px;">
-        <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 12px; margin-bottom: 20px;">
-            <h3 style="margin: 0; color: var(--text-dark);"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg> شناسنامه محتوا</h3>
-            <button onclick="window.closeDetailsModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-gray);">&times;</button>
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 12px; margin-bottom: 20px;">
+            <h3 style="margin: 0; color: var(--text-dark);"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg> کارت محتوا</h3>
+            <button onclick="window.closeDetailsModal()" aria-label="بستن" style="width: 44px; height: 44px; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-gray);">&times;</button>
         </div>
         
         <div id="detailsContent" style="line-height: 1.8; color: var(--text-dark);">
@@ -163,6 +163,7 @@ window.readEditForm = function () {
     return {
         title: window.cdNormText(val('edit_title')),
         status: val('edit_status'),
+        priority: val('edit_priority') || 'normal',
         org_id: val('edit_org_id'),
         collection: window.cdNormText(val('edit_collection_title')),
         content_type: window.cdNormText(val('edit_content_type')),
@@ -227,24 +228,7 @@ function openContentDetails(id, editMode = false) {
             .finally(() => { item.history_loading = false; });
     }
 
-    let stagesHtml = '<div style="color: var(--text-muted); font-size: 0.9rem;">مرحله‌ای تعریف نشده</div>';
-    if (item.stages && item.stages.length > 0) {
-        let completed = item.completed_stages || [];
-        stagesHtml = '<div style="display: flex; flex-direction: column; gap: 8px;">' + 
-            item.stages.map(s => {
-                const isChecked = completed.includes(s) ? 'checked' : '';
-                const style = isChecked ? 'text-decoration: line-through; color: var(--text-muted);' : 'color: var(--text-gray); font-weight: bold;';
-                return `<label class="stage-tick" style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: rgba(128, 128, 128, 0.05); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color);" onclick="event.stopPropagation()">
-                            <input type="checkbox" ${escapeHtml(isChecked)} onchange="toggleStage(${item.id}, ${jsAttr(s)}, this.checked, this)">
-                            <span class="stage-name" style="${style}">${escapeHtml(s)}</span>
-                            <span class="stage-busy" aria-hidden="true" style="margin-inline-start:auto; font-size:0.75rem; color:var(--text-gray);"></span>
-                        </label>`;
-            }).join('') +
-            (item.stages.some(s => !completed.includes(s)) ? `<button type="button" class="btn-outline" style="align-self:flex-start; margin-top:4px;" onclick="toggleAllStages(${item.id}, this)"><i class=ai data-ic=check-check></i> همه مراحل انجام شد</button>` : '') +
-            '</div>';
-    }
-
-    
+    // The production stages (ticks, owners, due dates) are in one place: the workflow panel.
     let mgrDisplay = '<span style="color:var(--text-muted)">تعیین نشده</span>';
     if (item.project_manager) {
         const mgr = (window.allColleagues || []).find(c => c.full_name === item.project_manager);
@@ -357,18 +341,7 @@ function openContentDetails(id, editMode = false) {
 
     
     
-    const allStatuses = [
-        { id: 'raw', name: 'ورودی خام' },
-        { id: 'todo', name: 'در صف انتظار' },
-        { id: 'in_progress', name: 'در حال تولید' },
-        { id: 'review', name: 'ارزیابی استودیو' },
-        { id: 'client_review', name: 'ارزیابی کارفرما' },
-        { id: 'needs_revision', name: 'نیاز به اصلاح' },
-        { id: 'done', name: 'تکمیل شده' },
-        { id: 'approved_by_client', name: 'تایید کارفرما' },
-        { id: 'ready_to_publish', name: 'آماده انتشار' },
-        { id: 'published', name: 'منتشر شده' }
-    ];
+    const allStatuses = window.CARD_STATUSES;
     let currentIndex = allStatuses.findIndex(s => s.id === (item.status === 'doing' ? 'in_progress' : (item.status || 'raw')));
     if (currentIndex === -1) currentIndex = 0;
     
@@ -376,33 +349,33 @@ function openContentDetails(id, editMode = false) {
     const prevStatus = currentIndex > 0 ? allStatuses[currentIndex - 1] : null;
     const nextStatus = currentIndex < allStatuses.length - 1 ? allStatuses[currentIndex + 1] : null;
 
-    let stageStepperHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; background: rgba(128, 128, 128, 0.05); padding:12px; border-radius:8px; border:1px solid var(--border-color); margin-bottom:16px;">
-            <button ${prevStatus ? '' : 'disabled'} onclick="cardStageTransition(${item.id}, '${prevStatus ? prevStatus.id : ''}', ${jsAttr(prevStatus ? (prevStatus.plainName || prevStatus.name || '') : '')})" style="background:${prevStatus ? 'white' : 'transparent'}; border:1px solid ${prevStatus ? 'var(--border-color)' : 'transparent'}; padding:8px 12px; border-radius:6px; cursor:${prevStatus ? 'pointer' : 'default'}; color: var(--text-gray); display:flex; align-items:center; gap:4px; font-size:0.9rem;">
-                <span style="font-size:1.2rem;">${prevStatus ? '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>' : ''}</span>
-                ${prevStatus ? 'قبلی' : ''}
-            </button>
-            <div style="font-size:1.2rem; font-weight:bold; color:var(--primary-color);">${escapeHtml(currentStatus.name)}</div>
-            <button ${nextStatus ? '' : 'disabled'} onclick="cardStageTransition(${item.id}, '${nextStatus ? nextStatus.id : ''}', ${jsAttr(nextStatus ? (nextStatus.plainName || nextStatus.name || '') : '')})" style="background:${nextStatus ? 'var(--primary-color)' : 'transparent'}; border:none; padding:8px 12px; border-radius:6px; cursor:${nextStatus ? 'pointer' : 'default'}; color:${nextStatus ? 'white' : 'transparent'}; display:flex; align-items:center; gap:4px; font-size:0.9rem;">
-                ${nextStatus ? 'بعدی' : ''}
-                <span style="font-size:1.2rem;">${nextStatus ? '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>' : ''}</span>
-            </button>
+    const canMove = !window.asvaCan || window.asvaCan(['depot', 'calendar', 'collections', 'archive']);
+    const stepBtn = (st, dir) => st && canMove
+        ? `<button type="button" class="wf-btn sm${dir === 'next' ? ' primary' : ''}" onclick="cardStageTransition(${item.id}, '${st.id}', ${jsAttr(st.name)})" title="${escapeHtml(st.name)}">${dir === 'next' ? escapeHtml(st.name) + ' <i class=ai data-ic=arrow-left></i>' : '<i class=ai data-ic=arrow-right></i> قبلی'}</button>` : '';
+    const stageStepperHtml = `
+        <div class="card-status">
+            ${stepBtn(prevStatus, 'prev')}
+            <div class="card-status-now"><b>${escapeHtml(currentStatus.name)}</b><small>${escapeHtml(currentStatus.hint)}</small></div>
+            ${stepBtn(nextStatus, 'next')}
         </div>
     `;
 
+    const faNum = (v) => (window.toPersianDigits ? window.toPersianDigits(String(v)) : String(v));
+    const metaBits = [
+        item.org_name ? `<span><i class=ai data-ic=building-2></i> ${escapeHtml(item.org_name)}</span>` : '',
+        item.content_type ? `<span>${escapeHtml(item.content_type)}</span>` : '',
+        item.publish_date ? `<span><i class=ai data-ic=calendar-days></i> انتشار ${escapeHtml(faNum(item.publish_date))}</span>` : '',
+    ].filter(Boolean).join('');
     let titleBlock = `
-        <div style="border-bottom: 1px dashed var(--border-color); padding-bottom: 10px; display:flex; justify-content:space-between; align-items:flex-start;">
-            <div style="display:flex; flex-direction:column; gap:4px;">
-                <span style="font-size: 1.3rem; font-weight: bold; color: var(--primary-color);">${escapeHtml(item.title || 'بدون عنوان')}</span>
-                ${item.client_comment ? `<div style="margin-top: 5px; padding: 10px; background: rgba(239, 68, 68, 0.15); border-right: 4px solid var(--error-color); border-radius: 4px; font-size: 0.9rem;"><strong>نظرات کارفرما:</strong> ${escapeHtml(item.client_comment)}</div>` : ''}
-                ${componentsHtml}
-
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                ${item.org_id && window.wfThread ? `<button type="button" onclick="window.wfThread(${Number(item.id)})" style="background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.35); color:var(--primary-color); padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer;"><i class=ai data-ic=message-circle></i> گفت‌وگو با کارفرما${(item.thread || []).length ? ' (' + window.fa(item.thread.length) + ')' : ''}</button>` : ''}
-                ${item.org_id && window.wfSendToClient && ['in_progress', 'doing', 'review', 'done', 'needs_revision'].includes(item.status) ? `<button type="button" onclick="window.wfSendToClient(${Number(item.id)}, () => location.reload())" style="background:rgba(236,72,153,0.12); border:1px solid rgba(236,72,153,0.35); color:#db2777; padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer;"><i class=ai data-ic=send></i> ارسال برای کارفرما</button>` : ''}
-                <button onclick="archiveContent(${item.id})" style="background:rgba(249, 115, 22, 0.15); border:1px solid rgba(249, 115, 22, 0.3); color:#f97316; padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom;"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg> آرشیو</button>
-                <button onclick="openContentDetails(${item.id}, true)" style="background:var(--border-color); border:none; padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer; color: var(--text-gray);"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle;'><path d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/><path d='m15 5 4 4'/></svg> ویرایش کلی</button>
+        <div class="card-head">
+            <div class="card-head-title">${escapeHtml(item.title || 'بدون عنوان')} ${window.priorityChip ? window.priorityChip(item.priority) : ''}</div>
+            <div class="card-head-meta">${metaBits}</div>
+            ${item.client_comment ? `<div class="card-client-comment"><strong>نظر کارفرما:</strong> ${escapeHtml(item.client_comment)}</div>` : ''}
+            <div class="card-head-actions">
+                ${item.org_id && window.wfSendToClient && ['in_progress', 'doing', 'review', 'done', 'needs_revision'].includes(item.status) ? `<button type="button" class="wf-btn sm" onclick="window.wfSendToClient(${Number(item.id)}, () => location.reload())"><i class=ai data-ic=send></i> ارسال برای کارفرما</button>` : ''}
+                ${item.org_id && window.wfThread ? `<button type="button" class="wf-btn sm" onclick="window.wfThread(${Number(item.id)})"><i class=ai data-ic=message-circle></i> گفت‌وگو با کارفرما</button>` : ''}
+                <button type="button" class="wf-btn sm" onclick="openContentDetails(${item.id}, true)"><i class=ai data-ic=pencil></i> ویرایش کارت</button>
+                ${canMove ? `<button type="button" class="wf-btn sm" onclick="archiveContent(${item.id})"><i class=ai data-ic=archive></i> آرشیو</button>` : ''}
             </div>
         </div>
     `;
@@ -419,16 +392,23 @@ function openContentDetails(id, editMode = false) {
                 <div style="margin-bottom: 15px;">
                     <label style="font-weight: bold; margin-bottom: 5px; display: block;">وضعیت محتوا:</label>
                     <select id="edit_status" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; font-size:1rem; background: rgba(128, 128, 128, 0.05);">
-                        <option value="raw" ${item.status === 'raw' ? 'selected' : ''}>ورودی خام</option>
+                        <option value="raw" ${item.status === 'raw' ? 'selected' : ''}>ایده</option>
                         <option value="todo" ${item.status === 'todo' ? 'selected' : ''}>در صف انتظار</option>
                         <option value="in_progress" ${(item.status === 'in_progress' || item.status === 'doing') ? 'selected' : ''}>در حال تولید</option>
                         <option value="review" ${item.status === 'review' ? 'selected' : ''}>ارزیابی استودیو</option>
                         <option value="client_review" ${item.status === 'client_review' ? 'selected' : ''}>ارزیابی کارفرما</option>
                         <option value="needs_revision" ${item.status === 'needs_revision' ? 'selected' : ''}>نیاز به اصلاح</option>
-                        <option value="done" ${item.status === 'done' ? 'selected' : ''}>تکمیل شده</option>
-                        <option value="approved_by_client" ${item.status === 'approved_by_client' ? 'selected' : ''}>تایید کارفرما</option>
-                        <option value="ready_to_publish" ${item.status === 'ready_to_publish' ? 'selected' : ''}>آماده انتشار</option>
+                        <option value="done" ${item.status === 'done' ? 'selected' : ''}>تولید کامل</option>
+                        <option value="approved_by_client" ${item.status === 'approved_by_client' ? 'selected' : ''}>تاییدشده‌ی کارفرما</option>
+                        <option value="ready_to_publish" ${item.status === 'ready_to_publish' ? 'selected' : ''}>در نوبت انتشار</option>
                         <option value="published" ${item.status === 'published' ? 'selected' : ''}>منتشر شده</option>
+                    </select>
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label for="edit_priority" style="font-weight: bold; margin-bottom: 5px; display: block;">اولویت:</label>
+                    <select id="edit_priority" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; font-size:1rem; background: rgba(128, 128, 128, 0.05);">
+                        ${window.PRIORITIES.map(p => `<option value="${p.id}" ${(item.priority || 'normal') === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
                     </select>
                 </div>
 
@@ -564,12 +544,25 @@ const colRadios = (window.allCollections || []).filter(c => c.status !== 'archiv
         `;
     }
 
+    // Everything that is not today's work is folded; what the user opened stays open next time.
+    const openSecs = (() => { try { return JSON.parse(localStorage.getItem('asva-card-open') || '[]'); } catch (e) { return []; } })();
+    const sec = (key, title, summary) => editMode ? '' : `<details class="card-sec" data-sec="${key}" ${openSecs.includes(key) ? 'open' : ''}><summary><b>${title}</b><small>${escapeHtml(faNum(summary || ''))}</small></summary><div class="card-sec-body">`;
+    const secEnd = editMode ? '' : '</div></details>';
+    const faHist = (n) => faNum(n) + ' مورد';
+    const linkCount = [item.video_link, item.cover_link].join(' ').split(/[\s,]+/).filter(Boolean).length;
+    const filesSummary = (linkCount ? linkCount + ' لینک' : 'بدون لینک') + ' — ' + (item.caption ? 'کپشن دارد' : 'بدون کپشن');
+
     const html = `
         <div style="display: flex; flex-direction: column; gap: 20px; font-size: 0.95rem;">
-            ${!editMode ? stageStepperHtml : ''}
             ${titleBlock}
-            
+            ${!editMode ? '<div id="myWorkBox"></div>' + stageStepperHtml + '<div id="wfPanelSlot"></div>' : ''}
+
+            ${sec('spec', 'مشخصات', [item.project_manager ? 'مدیر: ' + item.project_manager : '', (item.publish_platforms || []).join('، ')].filter(Boolean).join(' — '))}
+            ${editMode ? '' : componentsHtml}
             ${fieldsHtml}
+            ${secEnd}
+
+            ${sec('files', 'فایل و کپشن', filesSummary)}
 
             <!-- لینک‌ها -->
             <div style="display:flex; flex-direction:column; gap: 12px;">
@@ -589,10 +582,7 @@ const colRadios = (window.allCollections || []).filter(c => c.status !== 'archiv
                 </div>
             </div>
             
-            ${!editMode ? `<div style="background: rgba(128, 128, 128, 0.05); padding: 16px; border-radius: 12px; border: 1px solid var(--border-color);">
-                <strong style="color: var(--text-gray); display:block; margin-bottom:12px;"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><rect width='8' height='4' x='8' y='2' rx='1' ry='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M12 11h4'/><path d='M12 16h4'/><path d='M8 11h.01'/><path d='M8 16h.01'/></svg> مراحل انجام کار:</strong>
-                ${stagesHtml}
-            </div>` : ''}
+            ${secEnd}
 
             ${editMode ? `<div style="margin-top:20px;">
                 <button class="btn-primary"  onclick="saveAllEditFields(${item.id})" style="width:100%; padding:14px; "><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/><polyline points='17 21 17 13 7 13 7 21'/><polyline points='7 3 7 8 15 8'/></svg> ذخیره مشخصات کارت</button>
@@ -601,8 +591,8 @@ const colRadios = (window.allCollections || []).filter(c => c.status !== 'archiv
             ${(() => {
                 if (item.activity_log && item.activity_log.length > 0) {
                     return `
-                        <div style="margin-top: 30px; border-top: 1px solid var(--border-color); padding-top: 20px;">
-                            <h4 style="margin-top:0; color:var(--text-gray);"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/></svg> تاریخچه فعالیت‌ها</h4>
+                        ${sec('history', 'تاریخچه تغییرات', faHist(item.activity_log.length))}<div>
+                            <h4 style="margin-top:0;${editMode ? '' : 'display:none;'} color:var(--text-gray);"><svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align: middle; margin-left: 4px;'><path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/></svg> تاریخچه فعالیت‌ها</h4>
                             ${item.activity_archived ? `<div style="font-size:0.78rem;color:var(--text-gray);margin:-6px 0 10px">${escapeHtml(window.toPersianDigits ? window.toPersianDigits(String(item.activity_archived)) : String(item.activity_archived))} مورد قدیمی‌تر در بایگانی سرور نگه‌داری می‌شود.</div>` : ''}
                             <div style="display: flex; flex-direction: column; gap: 12px; max-height: 250px; overflow-y: auto; padding-left: 10px;">
                                 ${item.activity_log.map(log => {
@@ -649,7 +639,7 @@ const colRadios = (window.allCollections || []).filter(c => c.status !== 'archiv
                                     `;
                                 }).join('')}
                             </div>
-                        </div>
+                        </div>${secEnd}
                     `;
                 }
                 return '';
@@ -659,6 +649,10 @@ const colRadios = (window.allCollections || []).filter(c => c.status !== 'archiv
     `;
 
     document.getElementById('detailsContent').innerHTML = html;
+    document.querySelectorAll('#detailsContent details.card-sec').forEach(d => d.addEventListener('toggle', () => {
+        const open = Array.from(document.querySelectorAll('#detailsContent details.card-sec[open]')).map(x => x.dataset.sec);
+        try { localStorage.setItem('asva-card-open', JSON.stringify(open)); } catch (e) {}
+    }));
     if (window.renderWorkflowPanel) window.renderWorkflowPanel(id);
     // A card in a collection is offered the collection's defaults on its empty fields.
     delete document.getElementById('detailsContent').dataset.cdCol;
@@ -909,7 +903,7 @@ async function saveField(id, field, value, okMessage) {
 window.saveField = saveField;
 
 async function archiveContent(id) {
-    if(!(await window.customConfirm('آیا از آرشیو کردن این محتوا اطمینان دارید؟ محتوا از دپو خارج شده و به بخش آرشیو می‌رود.'))) return;
+    if(!(await window.customConfirm('آیا از آرشیو کردن این محتوا اطمینان دارید؟ محتوا از تابلوی محتوا خارج شده و به بخش آرشیو می‌رود.'))) return;
     try {
         const res = await fetch('/api/add_content', {
             method: 'POST',
@@ -993,7 +987,7 @@ function paintStageRow(cb, done, busy) {
     const row = cb && cb.closest('.stage-tick');
     if (!row) return;
     const name = row.querySelector('.stage-name');
-    if (name) name.style.cssText = done ? 'text-decoration: line-through; color: var(--text-muted);' : 'color: var(--text-gray); font-weight: bold;';
+    if (name) name.classList.toggle('done', !!done);
     const b = row.querySelector('.stage-busy');
     if (b) b.textContent = busy ? 'در حال ذخیره…' : '';
     cb.disabled = !!busy;

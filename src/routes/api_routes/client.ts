@@ -26,7 +26,7 @@ function openForReview(card: any) {
 
 // Internal notes and history are not meant for the brand's eyes.
 export function clientView(c: any) {
-  const { activity_log, version_history, comments, review_versions, stage_plan, client_review_undo, thread, ...rest } = c;
+  const { activity_log, version_history, comments, review_versions, stage_plan, client_review_undo, thread, auto_publish, ...rest } = c;
   const versions = (review_versions || []).filter((v: any) => v.sent_to_client_at);
   const last = versions[versions.length - 1];
   if (!rest.delivered_at) delete rest.deliverables;

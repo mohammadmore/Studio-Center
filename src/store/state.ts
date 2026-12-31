@@ -30,6 +30,14 @@ export const outbox: any[] = [];
 // A single record holding the external-channel credentials. Kept out of
 // `settings` because settings are handed to every page.
 export const integrations: any[] = [];
+// Work that belongs to no content card (buying equipment, a meeting, ...).
+export const tasks: any[] = [];
+// The team's shared chat and announcements.
+export const team_messages: any[] = [];
+// Pay statements of colleagues, made from their logged time.
+export const payouts: any[] = [];
+// Devices that receive push notifications (one row per browser).
+export const push_subscriptions: any[] = [];
 // A single record: the highest id ever given out in each table (see nextId and utils/ids.ts).
 export const id_counters: any[] = [];
 
@@ -61,6 +69,10 @@ export const tables: Record<string, any[]> = {
   snippets,
   outbox,
   integrations,
+  tasks,
+  team_messages,
+  payouts,
+  push_subscriptions,
   id_counters,
 };
 

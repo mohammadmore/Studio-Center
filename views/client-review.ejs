@@ -23,7 +23,31 @@
         .cr-select input { width: 20px; height: 20px; accent-color: var(--primary-color); }
         .cr-bulkbar { position: sticky; top: 8px; z-index: 50; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
         .cr-bulkbar .grow { flex: 1; }
-        .cr-viewbar { display: flex; gap: 8px; margin: 10px 0 16px; }
+        .cr-top { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin: 6px 0 18px; }
+        .cr-top h1 { color: var(--primary-color); margin: 0; font-size: 1.4rem; }
+        .cr-top p { color: var(--text-gray); margin: 4px 0 0; font-size: .92rem; }
+        .cr-viewbar { display: flex; gap: 8px; }
+        .header-right-logo { flex-shrink: 0; }
+        @media (max-width: 600px) {
+            /* The first post waiting for a decision belongs on the first screen. */
+            body { padding: 8px; }
+            .container { padding: 10px; }
+            .client-header-container { margin-bottom: 10px !important; padding: 6px 10px !important; }
+            .header-right-logo { width: 34px !important; height: 34px !important; font-size: 1rem !important; }
+            .cr-top { margin: 0 0 10px; flex-wrap: nowrap; }
+            .cr-top h1 { font-size: 1.05rem; }
+            .cr-top p { display: none; }
+            .cr-top .wf-btn { padding: 6px 10px; font-size: .8rem; white-space: nowrap; }
+            #contentList > h3, #contentList h3[style*="border-bottom"] { font-size: 1rem; padding-bottom: 6px !important; margin-bottom: 10px !important; }
+            .cr-bulkbar { padding: 6px 10px; margin-bottom: 10px; flex-wrap: nowrap; }
+            .cr-bulkbar .btn-approve { white-space: nowrap; font-size: .8rem; padding: 8px 10px; }
+            .content-card { padding: 12px; }
+            .content-card > .flex-responsive { flex-direction: row !important; align-items: flex-start !important; text-align: start !important; gap: 8px !important; margin-bottom: 8px !important; }
+            .content-card > .flex-responsive > div { width: auto !important; }
+            .content-card > .flex-responsive > .status-badge { width: auto !important; flex-shrink: 0; font-size: .75rem; padding: 3px 8px; border-radius: 8px; }
+            .content-card h3 { font-size: 1rem; }
+            .content-card .details-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        }
         .cr-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
         .cr-cal-head h3 { margin: 0; }
         .cr-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -54,7 +78,7 @@
         .action-buttons { display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid var(--border-color); padding-top: 15px; }
         .btn-approve { background: var(--success-color); color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
         .btn-reject { background: var(--error-color); color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-        .btn-link {  color: white; text-decoration: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; font-size: 0.9rem; display: inline-block; }
+        .btn-link { background: var(--primary-color); color: white; text-decoration: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; font-size: 0.9rem; display: inline-block; }
     
         @media (max-width: 768px) {
             .header-icons-left .back-text { display: none !important; }
@@ -228,17 +252,12 @@
             </div>
         </div>
         <%- include('partials/client-nav') %>
-        <div style="text-align: center; margin-bottom: 30px;">
-                </div>
-                
-            
-            <h1 style="color: var(--primary-color); margin-bottom: 10px; margin-top: 20px;">تایید و بازبینی محتوا</h1>
-            <p style="color: var(--text-gray); font-size: 1.05rem;">محتوا‌های تولید شده در این بخش جهت بررسی، تایید و یا اعلام نیاز به اصلاح قرار می‌گیرند.</p>
-        </div>
-
-        <div class="cr-viewbar" role="tablist" aria-label="نحوه نمایش">
-            <button type="button" role="tab" id="crViewList" class="wf-btn primary" aria-selected="true" onclick="setView('list')"><i class=ai data-ic=list></i> فهرست</button>
-            <button type="button" role="tab" id="crViewCal" class="wf-btn" aria-selected="false" onclick="setView('cal')"><i class=ai data-ic=calendar-days></i> تقویم انتشار</button>
+        <div class="cr-top">
+            <div><h1>تایید و بازبینی محتوا</h1><p>هر مورد را ببینید؛ تایید کنید یا بنویسید چه چیزی اصلاح شود.</p></div>
+            <div class="cr-viewbar" role="tablist" aria-label="نحوه نمایش">
+                <button type="button" role="tab" id="crViewList" class="wf-btn primary" aria-selected="true" onclick="setView('list')"><i class=ai data-ic=list></i> فهرست</button>
+                <button type="button" role="tab" id="crViewCal" class="wf-btn" aria-selected="false" onclick="setView('cal')"><i class=ai data-ic=calendar-days></i> تقویم انتشار</button>
+            </div>
         </div>
         <div id="crCalendar" hidden></div>
         <div id="contentList">
@@ -285,7 +304,7 @@
             const REVIEWED = ['approved_by_client', 'needs_revision'];
             const FINISHED = ['ready_to_publish', 'scheduled', 'published', 'done'];
             let reviewedHtml = `<h3 style="color: var(--text-gray); border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; margin-top: 40px;">بررسی‌شده توسط شما</h3>`;
-            let finishedHtml = `<h3 style="color: var(--text-gray); border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; margin-top: 40px;">آماده انتشار / منتشرشده</h3>`;
+            let finishedHtml = `<h3 style="color: var(--text-gray); border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; margin-top: 40px;">در نوبت انتشار / منتشرشده</h3>`;
             let hasReady = false;
             let hasPrep = false;
             let hasReviewed = false;
@@ -305,7 +324,7 @@
                 if (group === 'prep') {
                     statusBadge = '<span class="status-badge" style="background: rgba(128, 128, 128, 0.12); color: var(--text-gray);">در حال تولید</span>';
                 } else if (group === 'finished') {
-                    statusBadge = '<span class="status-badge" style="background: rgba(99, 102, 241, 0.12); color: var(--primary-color);">' + (item.status === 'published' || item.status === 'done' ? 'منتشر شده' : 'آماده انتشار') + '</span>';
+                    statusBadge = '<span class="status-badge" style="background: rgba(99, 102, 241, 0.12); color: var(--primary-color);">' + (item.status === 'published' || item.status === 'done' ? 'منتشر شده' : 'در نوبت انتشار') + '</span>';
                 } else if (item.status === 'pending_client_review' || item.status === 'client_review') {
                     statusBadge = '<span class="status-badge" style="background: #fef9c3; color: #a16207;">در انتظار تایید شما</span>';
                 } else if (item.status === 'approved_by_client') {
@@ -483,7 +502,7 @@
                 const evs = (byDay[d] || []).map(c => `<button type="button" class="ev" style="--c:${CAL_COLORS[calGroup(c)]}" title="${escapeHtml(c.title)}" onclick="jumpTo(${c.id})">${escapeHtml(c.title)}</button>`).join('');
                 html += `<div class="day${isToday ? ' today' : ''}"><span class="num">${toPersianDigits(d)}</span>${evs}</div>`;
             }
-            html += '</div><div class="cr-cal-legend"><span style="--c:#f59e0b">منتظر تایید شما</span><span style="--c:#ef4444">در حال اصلاح</span><span style="--c:#10b981">تایید شده</span><span style="--c:#6366f1">آماده انتشار / منتشر شده</span><span style="--c:#94a3b8">در حال تولید</span></div>';
+            html += '</div><div class="cr-cal-legend"><span style="--c:#f59e0b">منتظر تایید شما</span><span style="--c:#ef4444">در حال اصلاح</span><span style="--c:#10b981">تایید شده</span><span style="--c:#6366f1">در نوبت انتشار / منتشر شده</span><span style="--c:#94a3b8">در حال تولید</span></div>';
             box.innerHTML = html;
         }
         function jumpTo(id) {

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<%- include('partials/wf-head', { title: 'گفت‌وگوی تیم' }) %>
+</head>
+<body>
+    <%- include('sidebar') %>
+    <main class="main-content">
+        <div class="page-header-container flex-responsive">
+            <div>
+                <h1 class="page-title"><i class=ai data-ic=message-circle></i> <span>گفت‌وگوی تیم</span></h1>
+                <p class="page-subtitle">پیام‌ها و اطلاعیه‌های داخلی استودیو؛ کارفرما این صفحه را نمی‌بیند.</p>
+            </div>
+            
+        </div>
+        <div class="wf-page">
+            <div class="wf-tabs" role="tablist" id="chatTabs">
+                <button type="button" class="wf-tab active" data-kind="">همه</button>
+                <button type="button" class="wf-tab" data-kind="announcement">اطلاعیه‌ها</button>
+            </div>
+            <div class="wf-card team-chat">
+                <div id="chatList" class="team-chat-list" aria-live="polite"></div>
+                <div class="team-chat-box">
+                    <div id="chatFiles"></div>
+                    <textarea class="form-control" id="chatText" rows="2" maxlength="5000" placeholder="پیام بنویسید… (برای خبر دادن به یک نفر: @ و نام او)" aria-label="متن پیام"></textarea>
+                    <div class="wf-row between">
+                        <div class="wf-row"><button type="button" class="wf-btn sm" id="chatAttach"><i class=ai data-ic=paperclip></i> فایل</button>
+                        <label class="wf-row" id="annWrap" hidden><input type="checkbox" id="chatAnn"> اطلاعیه برای همه</label></div>
+                        <button type="button" class="wf-btn primary" id="chatSend"><i class=ai data-ic=send></i> ارسال</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="assets/js/app.js"></script>
+    <script>
+        let kind = '', rows = [], hasMore = false, files = [], people = [], picked = new Set();
+        const listEl = document.getElementById('chatList'), input = document.getElementById('chatText');
+        document.querySelectorAll('#chatTabs .wf-tab').forEach(b => b.onclick = () => {
+            document.querySelectorAll('#chatTabs .wf-tab').forEach(x => x.classList.toggle('active', x === b));
+            kind = b.dataset.kind;
+            load();
+        });
+        const linkify = (t) => escapeHtml(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+        function draw(keepPlace) {
+            const from = listEl.scrollHeight;
+            let day = '';
+            listEl.innerHTML = (hasMore ? '<button type="button" class="wf-btn sm" id="olderBtn">پیام‌های قدیمی‌تر</button>' : '') + (rows.map(m => {
+                const d = faDateTime(m.at), date = String(d).split(/[،,]/)[0];
+                const sep = date !== day ? `<div class="team-chat-day">${escapeHtml(day = date)}</div>` : '';
+                return sep + `<div class="team-msg ${m.mine ? 'mine' : ''} ${m.kind === 'announcement' ? 'ann' : ''}">
+                    <div class="meta"><b>${escapeHtml(m.mine ? 'شما' : m.author)}</b>${m.kind === 'announcement' ? '<span class="wf-chip purple"><i class=ai data-ic=megaphone></i> اطلاعیه</span>' : ''}<span>${escapeHtml(d)}</span></div>
+                    <div class="txt">${linkify(m.text)}</div>${m.files.length ? fileListHtml(m.files) : ''}
+                    <div class="wf-row">${m.kind === 'announcement' && !m.seen ? `<button type="button" class="wf-btn sm primary" onclick="seen(${m.id})">دیدم</button>` : ''}${m.kind === 'announcement' && m.mine ? `<small class="muted">${fa(m.seen_count)} نفر دیده‌اند</small>` : ''}${m.mine ? `<button type="button" class="link-btn" onclick="delMsg(${m.id})">حذف</button>` : ''}</div>
+                </div>`;
+            }).join('') || '<div class="wf-empty">هنوز پیامی نیست. اولین پیام را بنویسید.</div>');
+            listEl.scrollTop = keepPlace ? listEl.scrollHeight - from : listEl.scrollHeight;
+            const older = document.getElementById('olderBtn');
+            if (older) older.onclick = async () => {
+                const r = await api('/api/team_messages?before=' + rows[0].id + '&kind=' + kind);
+                if (r) { rows = r.data.concat(rows); hasMore = r.has_more; draw(true); }
+            };
+        }
+        async function load() {
+            const r = await api('/api/team_messages?kind=' + kind, undefined, { quiet: true });
+            if (!r) return;
+            rows = r.data; hasMore = r.has_more;
+            document.getElementById('annWrap').hidden = !r.can_announce;
+            draw();
+            const last = rows.length ? rows[rows.length - 1].id : 0;
+            if (!kind && last > r.read_id && document.visibilityState === 'visible') {
+                await api('/api/team_messages', { action: 'read', id: last }, { quiet: true });
+                try { sessionStorage.removeItem('asva-staff-counts'); } catch (e) {}
+                document.querySelectorAll('[data-count="team"]').forEach(e => e.hidden = true);
+            }
+        }
+        async function seen(id) { if (await api('/api/team_messages', { action: 'seen', id })) load(); }
+        async function delMsg(id) { if (await customConfirm('این پیام برای همه حذف شود؟') && await api('/api/team_messages', { action: 'delete', id })) load(); }
+        document.getElementById('chatAttach').onclick = async () => {
+            files = files.concat(await window.asvaPickAndUpload());
+            document.getElementById('chatFiles').innerHTML = files.length ? fileListHtml(files) : '';
+        };
+        document.getElementById('chatSend').onclick = async function () {
+            if (!input.value.trim() && !files.length) return input.focus();
+            this.disabled = true;
+            const mentions = people.filter(p => picked.has(p.full_name) || input.value.includes('@' + p.full_name)).map(p => p.full_name);
+            const ann = document.getElementById('chatAnn');
+            const r = await api('/api/team_messages', { action: 'send', text: input.value, files, mentions, kind: ann.checked ? 'announcement' : 'chat' });
+            this.disabled = false;
+            if (r) { input.value = ''; files = []; picked.clear(); ann.checked = false; document.getElementById('chatFiles').innerHTML = ''; load(); }
+        };
+        input.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) document.getElementById('chatSend').click(); });
+        // Typing @ offers the colleagues' names.
+        const sug = document.createElement('div');
+        sug.className = 'wf-row team-mentions';
+        input.before(sug);
+        input.addEventListener('input', () => {
+            const m = /@([^@\n]{0,20})$/.exec(input.value.slice(0, input.selectionStart));
+            sug.innerHTML = m ? people.filter(p => p.id != ASVA_ME.id && p.full_name && asvaSearchMatch(p.full_name, m[1])).slice(0, 6).map(p => `<button type="button" class="wf-btn sm" data-n="${escapeHtml(p.full_name)}">${escapeHtml(p.full_name)}</button>`).join('') : '';
+            sug.querySelectorAll('button').forEach(b => b.onclick = () => {
+                const at = input.selectionStart, head = input.value.slice(0, at).replace(/@[^@\n]*$/, '@' + b.dataset.n + ' ');
+                input.value = head + input.value.slice(at);
+                sug.innerHTML = ''; input.focus(); input.setSelectionRange(head.length, head.length);
+            });
+        });
+        api('/api/get_colleagues', undefined, { quiet: true }).then(r => { people = (r && r.users) || []; });
+        document.addEventListener('asva:team-message', load);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+        load();
+    </script>
+</body>
+</html>

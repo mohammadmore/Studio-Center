@@ -94,7 +94,7 @@
             <div class="folder-actions" id="folderActions"></div>
             <div class="drag-hint" id="dragHint">
                 <span class="drag-hint-mouse"><i class=ai data-ic=lightbulb></i> برای جابه‌جایی، مجموعه یا محتوا را روی مجموعه‌ی مقصد یا یکی از بخش‌های مسیر بالا بکشید و رها کنید.</span>
-                <span class="drag-hint-touch"><i class=ai data-ic=lightbulb></i> برای جابه‌جایی در گوشی: مجموعه را با «ویرایش» و محتوا را با «ویرایش کلی» شناسنامه‌اش به مجموعه‌ی دیگر ببرید.</span>
+                <span class="drag-hint-touch"><i class=ai data-ic=lightbulb></i> برای جابه‌جایی در گوشی: مجموعه را با «ویرایش» و محتوا را با «ویرایش کارت» خودش به مجموعه‌ی دیگر ببرید.</span>
             </div>
         </div>
 
@@ -388,7 +388,7 @@
                     const msg = searchVal || filterValue !== '' ? 'با این جست‌وجو یا فیلتر چیزی پیدا نشد.' : 'این مجموعه خالی است.';
                     grid.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 40px 20px; color: var(--text-gray); background: var(--card-bg); border: 1px dashed var(--border-color); border-radius: 12px;">
                         <div style="font-size:2rem; margin-bottom:8px;"><i class=ai data-ic=folder-open></i></div><div style="margin-bottom:14px;">${msg}</div>
-                        ${currentFolderId && !searchVal ? '<button type="button" class="btn-outline" onclick="openAddModal(null)"><i class=ai data-ic=folder></i> ساخت زیرمجموعه</button> <span style="color:var(--text-gray); font-size:0.85rem; display:block; margin-top:10px;">محتوا را می‌توانید از «ویرایش کلی» شناسنامه‌اش به این مجموعه بیاورید یا از مجموعه‌ی دیگری روی مسیر بالا بکشید.</span>' : ''}
+                        ${currentFolderId && !searchVal ? '<button type="button" class="btn-outline" onclick="openAddModal(null)"><i class=ai data-ic=folder></i> ساخت زیرمجموعه</button> <span style="color:var(--text-gray); font-size:0.85rem; display:block; margin-top:10px;">محتوا را می‌توانید از «ویرایش کارت» خودش به این مجموعه بیاورید یا از مجموعه‌ی دیگری روی مسیر بالا بکشید.</span>' : ''}
                     </div>`;
                 }
                 return;
@@ -674,18 +674,18 @@
         }
 
         function translateStatus(s) {
-            if(s === 'raw' || s === 'raw_event') return 'ورودی خام';
+            if(s === 'raw' || s === 'raw_event') return 'ایده';
             if(s === 'todo') return 'در صف انتظار';
             if(s === 'in_progress' || s === 'doing') return 'در حال تولید';
             if(s === 'review') return 'ارزیابی استودیو';
             if(s === 'client_review') return 'ارزیابی کارفرما';
             if(s === 'needs_revision') return 'نیاز به اصلاح';
-            if(s === 'done') return 'تکمیل شده';
-            if(s === 'approved_by_client') return 'تایید کارفرما';
-            if(s === 'ready_to_publish') return 'آماده انتشار';
+            if(s === 'done') return 'تولید کامل';
+            if(s === 'approved_by_client') return 'تاییدشده‌ی کارفرما';
+            if(s === 'ready_to_publish') return 'در نوبت انتشار';
             if(s === 'published') return 'منتشر شده';
             if(s === 'archived') return 'آرشیو شده';
-            return s || 'ورودی خام';
+            return s || 'ایده';
         }
 
         function closeModals() {

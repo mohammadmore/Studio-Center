@@ -399,7 +399,16 @@
     var d = (res && res.data) || {};
     var off = d.notify_opt_out || [];
     var e = window.escapeHtml;
+    var push = window.asvaPush ? await window.asvaPush.state() : "unsupported";
+    var pushText = {
+      on: '<div class="wf-row"><span class="wf-chip green">اعلان این دستگاه روشن است</span><button type="button" class="wf-btn sm" id="mcTest">پیام آزمایشی</button><button type="button" class="wf-btn sm" id="mcPushOff">خاموش کردن</button></div>',
+      off: '<button type="button" class="wf-btn primary" id="mcPushOn"><i class=ai data-ic=bell></i> روشن کردن اعلان این دستگاه</button><div class="muted" style="font-size:.8rem;margin-top:6px">حتی وقتی سایت بسته است، خبر روی همین گوشی یا کامپیوتر می‌آید.</div>',
+      denied: '<div class="muted">اعلان این سایت در تنظیمات مرورگر بسته است؛ از آنجا اجازه بدهید.</div>',
+      install: '<div class="muted">در آیفون: دکمه‌ی Share را بزنید، Add to Home Screen را انتخاب کنید و سایت را از صفحه‌ی اصلی باز کنید؛ بعد اعلان روشن می‌شود.</div>',
+      unsupported: '<div class="muted">این مرورگر اعلان ندارد؛ از تلگرام یا بله استفاده کنید.</div>',
+    }[push];
     var m = window.wfModal("دریافت اعلان‌ها",
+      '<div style="margin-bottom:16px">' + pushText + "</div>" +
       '<p class="muted" style="margin-top:0;font-size:.85rem">علاوه بر پیامک و ایمیل، اعلان‌ها (درخواست تایید، موعدها، تحویل فایل، فاکتور) را در تلگرام یا بله هم بگیرید. ابتدا ربات استودیو را استارت کنید و شناسه گفت‌وگو (chat id) خود را اینجا وارد کنید.</p>' +
       '<label class="wf-label">شناسه گفت‌وگو در تلگرام<input class="form-control ltr" id="mcTg" value="' + e(d.telegram_chat_id || "") + '"></label>' +
       '<label class="wf-label">شناسه گفت‌وگو در بله<input class="form-control ltr" id="mcBale" value="' + e(d.bale_chat_id || "") + '"></label>' +
@@ -407,6 +416,10 @@
         return '<label style="margin-left:12px;white-space:nowrap"><input type="checkbox" value="' + x[0] + '" class="mcOff"' + (off.indexOf(x[0]) !== -1 ? " checked" : "") + "> " + x[1] + "</label>";
       }).join("") + "</div>" +
       '<div class="wf-actions"><button type="button" class="btn-primary" id="mcSave">ذخیره</button></div>');
+    var pushDo = function (sel, fn) { var b = m.q(sel); if (b) b.onclick = async function () { if ((await fn()) && sel !== "#mcTest") { m.close(); window.openMyChannels(); } }; };
+    pushDo("#mcPushOn", function () { return window.asvaPush.enable(); });
+    pushDo("#mcPushOff", function () { return window.asvaPush.disable(); });
+    pushDo("#mcTest", function () { return window.asvaPush.test(); });
     m.q("#mcSave").onclick = async function () {
       var r = await window.api("/api/my_channels", {
         telegram_chat_id: m.q("#mcTg").value,

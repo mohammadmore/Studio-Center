@@ -663,7 +663,7 @@
             } } 
             
         // ───────── Quick-fill rules ─────────
-        const QF_STATUS_NAMES = { raw: 'ورودی خام', todo: 'در صف انتظار', in_progress: 'در حال تولید', review: 'ارزیابی استودیو', client_review: 'ارزیابی کارفرما', needs_revision: 'نیاز به اصلاح', done: 'تکمیل شده', approved_by_client: 'تایید کارفرما', ready_to_publish: 'آماده انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده' };
+        const QF_STATUS_NAMES = { raw: 'ایده', todo: 'در صف انتظار', in_progress: 'در حال تولید', review: 'ارزیابی استودیو', client_review: 'ارزیابی کارفرما', needs_revision: 'نیاز به اصلاح', done: 'تولید کامل', approved_by_client: 'تاییدشده‌ی کارفرما', ready_to_publish: 'در نوبت انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده' };
         let qfRuleInfo = null;
         async function loadQuickFillRules() {
             const r = await fetch('/api/quick_fill_rules', { cache: 'no-store' }).then(x => x.json()).catch(() => null);

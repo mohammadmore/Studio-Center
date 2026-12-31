@@ -1,4 +1,4 @@
-import { colleagues, contents, leaves, settings, shoots } from "../store/state.js";
+import { colleagues, contents, leaves, settings, shoots, tasks } from "../store/state.js";
 import { getRoleInfoForUser, hasPermission, isAdmin } from "./authUtils.js";
 import { cardColleagueIds, resolveColleagueIds } from "./contentUtils.js";
 import { addNotification } from "./logger.js";
@@ -302,4 +302,26 @@ export function notifyInCharge(perm: string, title: string, text: string, link: 
     if (c.is_active === 0 || c.is_active === false || isAdmin(c) || !getRoleInfoForUser(c).permissions.includes(perm)) continue;
     addNotification(title, text, "colleague", c.id, link, type, targetId);
   }
+}
+
+/** Reminders of tasks without a card: once when due tomorrow or today, once after the date passed. */
+export function checkTaskDeadlines(today = todayJalali()) {
+  let changed = false;
+  for (const t of tasks) {
+    if (t.status === "done" || !t.due_date || !t.assignee_id) continue;
+    const days = jalaliDiffDays(today, t.due_date);
+    if (!Number.isFinite(days)) continue;
+    if (days >= 0 && days <= 1 && !t.reminded_on) {
+      t.reminded_on = today;
+      addNotification(days === 0 ? "موعد امروز" : "موعد فردا", `کار «${t.title}» ${days === 0 ? "امروز" : "فردا"} موعد دارد.`, "colleague", t.assignee_id, "/tasks", "task_due", t.id);
+      changed = true;
+    } else if (days < 0 && !t.overdue_notified_on) {
+      t.overdue_notified_on = today;
+      const line = `کار «${t.title}» از موعد ${t.due_date} گذشته است.`;
+      addNotification("کار عقب افتاده", line, "colleague", t.assignee_id, "/tasks", "task_due", t.id);
+      if (t.created_by && t.created_by != t.assignee_id) addNotification("کار عقب افتاده", `${colleagueName(t.assignee_id)}: ${line}`, "colleague", t.created_by, "/tasks", "task_due", t.id);
+      changed = true;
+    }
+  }
+  return changed;
 }

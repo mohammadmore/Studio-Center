@@ -118,13 +118,13 @@
     .asva-profile-card .asva-profile-role span { padding: 2px 8px !important; }
     .asva-profile-card .asva-profile-cta { margin-top: 8px !important; }
     .asva-profile-card .asva-profile-cta a { padding: 5px 10px !important; font-size: 0.8rem !important; }
-    /* «اعلان‌ها» and «تقویم»: two equal halves under «پروژه‌های من», never wider than the card. */
+    /* «اعلان‌ها» and «تقویم»: two equal halves under «کارهای من», never wider than the card. */
     .asva-profile-card { flex-wrap: wrap !important; row-gap: 8px !important; }
     .asva-profile-card > .asva-profile-links, .asva-profile-card > .asva-glass-toggle { flex: 0 0 100%; }
     .asva-profile-card > .asva-glass-toggle { justify-content: center; margin: 0 !important; }
     .asva-profile-links { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 0; width: 100%; }
-    .asva-profile-links .wf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; width: 100%; padding: 5px 6px !important; font-size: 0.8rem; white-space: nowrap; box-sizing: border-box; }
-    .asva-profile-links .wf-btn span { overflow: hidden; text-overflow: ellipsis; }
+    .asva-profile-links .wf-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; width: 100%; padding: 7px 2px !important; font-size: 0.72rem; line-height: 1.4; white-space: nowrap; box-sizing: border-box; }
+    .asva-profile-links .wf-btn span { overflow: visible; }
 
     #asva-pro-sidebar {
         box-sizing: border-box; width: 260px; color: var(--text-dark); 
@@ -524,7 +524,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="asva-profile-cta" style="margin-top: 14px; width: 100%;">
                 <a href="my-projects" class="btn-primary" style="display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border-radius: 10px; font-size: 0.85rem; font-weight: 500; width: 100%; text-decoration: none; border: none;">
-                    پروژه‌های من <span id="my-badge" class="qf-menu-badge" style="margin-right:6px" hidden></span>
+                    کارهای من <span data-count="my" class="qf-menu-badge" style="margin-right:6px" hidden></span>
                 </a>
             </div>
         </div>
@@ -541,6 +541,27 @@ document.addEventListener('DOMContentLoaded', function () {
     
         <nav>
         <ul style="list-style: none; padding: 0; margin: 0;">
+            <!-- میز من: برای همه‌ی اعضا، بدون نیاز به دسترسی -->
+            <% const deskPages = ['my-projects', 'tasks', 'team-chat', 'timesheet', 'guide'].concat(userPermissions.includes('leaves') ? [] : ['leaves']).concat(userPermissions.includes('finance') ? [] : ['payouts']); %>
+            <% const deskOpen = deskPages.includes(current) || !userPermissions.length; %>
+            <li style="margin-bottom: 8px;">
+                <div onclick="toggleMenu('desk-menu', this)" class="asva-menu-title">
+                    <div class="asva-menu-title-label">
+                        <i class=ai data-ic=user style="width:24px;height:24px"></i>
+                        <span>میز من</span>
+                    </div>
+                    <span class="asva-arrow <%= deskOpen ? 'open' : '' %>" style="font-size:12px;">◀</span>
+                </div>
+                <ul id="desk-menu" class="asva-submenu <%= deskOpen ? 'open' : '' %>" style="padding-right: 20px; list-style: none;">
+                    <li><a href="my-projects" class="<%= current === 'my-projects' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=target></i></span> کارهای من <span class="qf-menu-badge" data-count="my" hidden></span></a></li>
+                    <li><a href="tasks" class="<%= current === 'tasks' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=circle-check></i></span> کارهای عمومی</a></li>
+                    <li><a href="team-chat" class="<%= current === 'team-chat' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=message-circle></i></span> گفت‌وگوی تیم <span class="qf-menu-badge" data-count="team" hidden></span></a></li>
+                    <li><a href="timesheet" class="<%= current === 'timesheet' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=timer></i></span> زمان‌های من</a></li>
+                    <% if (!userPermissions.includes('leaves')) { %><li><a href="leaves" class="<%= current === 'leaves' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=sun-moon></i></span> مرخصی من</a></li><% } %>
+                    <% if (!userPermissions.includes('finance')) { %><li><a href="payouts" class="<%= current === 'payouts' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=receipt></i></span> دستمزد من</a></li><% } %>
+                    <li><a href="guide" class="<%= current === 'guide' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=life-buoy></i></span> راهنمای کار</a></li>
+                </ul>
+            </li>
             <% if (userPermissions.some(p => ['dashboard', 'reports'].includes(p))) { %>
             <li style="margin-bottom: 8px;">
                 <div onclick="toggleMenu('reports-menu', this)" class="asva-menu-title">
@@ -649,7 +670,7 @@ document.addEventListener('DOMContentLoaded', function () {
 >
   <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
   <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-</svg> دپوی محتوا</a></li><% } %>
+</svg> تابلوی محتوا</a></li><% } %>
                     <% if (userPermissions.includes('collections')) { %><li><a href="collections" class="<%= current === 'collections' ? 'active' : '' %> asva-menu-link" ><!-- @license lucide-static v1.28.0 - ISC -->
 <svg
   class="lucide lucide-folder"
@@ -804,13 +825,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg>
                         <span>گردش کار تولید</span>
                     </div>
-                    <span class="asva-arrow <%= ['requests', 'shoots', 'workload', 'timesheet', 'brand-kit'].includes(current) ? 'open' : '' %>" style="font-size:12px;">◀</span>
+                    <span class="asva-arrow <%= ['requests', 'shoots', 'workload', 'brand-kit'].includes(current) ? 'open' : '' %>" style="font-size:12px;">◀</span>
                 </div>
-                <ul id="workflow-menu" class="asva-submenu <%= ['requests', 'shoots', 'workload', 'timesheet', 'brand-kit'].includes(current) ? 'open' : '' %>" style="padding-right: 20px; list-style: none;">
+                <ul id="workflow-menu" class="asva-submenu <%= ['requests', 'shoots', 'workload', 'brand-kit'].includes(current) ? 'open' : '' %>" style="padding-right: 20px; list-style: none;">
                     <% if (userPermissions.includes('requests')) { %><li><a href="requests" class="<%= current === 'requests' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=mail></i></span> درخواست‌ها و بریف‌ها <span id="rq-badge" class="qf-menu-badge" hidden></span></a></li><% } %>
                     <% if (userPermissions.includes('shoots')) { %><li><a href="shoots" class="<%= current === 'shoots' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=clapperboard></i></span> برنامه تصویربرداری</a></li><% } %>
                     <% if (userPermissions.includes('workload')) { %><li><a href="workload" class="<%= current === 'workload' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=scale></i></span> بار کاری تیم</a></li><% } %>
-                    <% { %><li><a href="timesheet" class="<%= current === 'timesheet' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=timer></i></span> تایم‌شیت من</a></li><% } %>
                     <% { %><li><a href="brand-kit" class="<%= current === 'brand-kit' ? 'active' : '' %> asva-menu-link" ><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=palette></i></span> کیت برندها</a></li><% } %>
                 </ul>
             </li>
@@ -900,7 +920,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <% } %>
 
             <!-- منابع انسانی -->
-            <% if (userPermissions.some(p => ['add-user', 'leaves', 'team'].includes(p))) { %>
+            <% if (userPermissions.some(p => ['add-user', 'leaves', 'team', 'finance'].includes(p))) { %>
             <li style="margin-bottom: 8px;">
                 <div onclick="toggleMenu('hr-menu', this)" class="asva-menu-title">
                     <div class="asva-menu-title-label">
@@ -924,9 +944,9 @@ document.addEventListener('DOMContentLoaded', function () {
 </svg>
                         <span>تیم و منابع انسانی</span>
                     </div>
-                    <span class="asva-arrow <%= ['add-user', 'leaves', 'team'].includes(current) ? 'open' : '' %>" style="font-size:12px;">◀</span>
+                    <span class="asva-arrow <%= ['add-user', 'leaves', 'team', 'payouts'].includes(current) ? 'open' : '' %>" style="font-size:12px;">◀</span>
                 </div>
-                <ul id="hr-menu" class="asva-submenu <%= ['add-user', 'leaves', 'team'].includes(current) ? 'open' : '' %>" style="padding-right: 20px; list-style: none;">
+                <ul id="hr-menu" class="asva-submenu <%= ['add-user', 'leaves', 'team', 'payouts'].includes(current) ? 'open' : '' %>" style="padding-right: 20px; list-style: none;">
                     <% if (userPermissions.includes('add-user')) { %><li><a href="add-user" class="<%= current === 'add-user' ? 'active' : '' %> asva-menu-link" ><!-- @license lucide-static v1.28.0 - ISC -->
 <svg
   class="lucide lucide-user-plus"
@@ -981,6 +1001,7 @@ document.addEventListener('DOMContentLoaded', function () {
   <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
   <circle cx="9" cy="7" r="4" />
 </svg> تیم ما</a></li><% } %>
+                    <% if (userPermissions.includes('finance')) { %><li><a href="payouts" class="<%= current === 'payouts' ? 'active' : '' %> asva-menu-link"><span aria-hidden="true" style="width:24px;display:inline-flex;justify-content:center;font-size:1.05rem"><i class=ai data-ic=receipt></i></span> تسویه با همکاران</a></li><% } %>
                 </ul>
             </li>
             <% } %>
@@ -1124,7 +1145,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         } else if (n.type === 'content_reviewed' || n.type === 'content_assigned') {
                             let link = '/depot';
                             if (n.target_id) link += `?open=${escapeHtml(n.target_id)}`;
-                            actionBtns = `<a href="${escapeHtml(safeUrl(link))}" style="display: inline-block; margin-top: 8px; padding: 4px 8px; font-size: 0.75rem;  color: white; border-radius: 4px; ">مشاهده محتوا در دپو</a>`;
+                            actionBtns = `<a href="${escapeHtml(safeUrl(link))}" style="display: inline-block; margin-top: 8px; padding: 4px 8px; font-size: 0.75rem;  color: white; border-radius: 4px; ">مشاهده محتوا در تابلوی محتوا</a>`;
                         } else if (n.link) {
                             actionBtns = `<a href="${escapeHtml(safeUrl(n.link))}" style="display: inline-block; margin-top: 8px; padding: 4px 8px; font-size: 0.75rem; background: var(--border-color); color: var(--text-gray); border-radius: 4px; ">مشاهده</a>`;
                         }
@@ -1808,7 +1829,7 @@ document.addEventListener("jdp:change", function(e) { enforcePersianDigits(e.tar
                 <div style="padding: 10px 0;">
             `;
             
-            const OMNI_STATUS = { raw: 'ورودی خام', todo: 'در صف', doing: 'در حال تولید', in_progress: 'در حال تولید', review: 'ارزیابی استودیو', client_review: 'ارزیابی کارفرما', needs_revision: 'نیاز به اصلاح', approved_by_client: 'تایید کارفرما', ready_to_publish: 'آماده انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده', done: 'تکمیل شده', archived: 'آرشیو شده', pending: 'در انتظار' };
+            const OMNI_STATUS = { raw: 'ایده', todo: 'در صف', doing: 'در حال تولید', in_progress: 'در حال تولید', review: 'ارزیابی استودیو', client_review: 'ارزیابی کارفرما', needs_revision: 'نیاز به اصلاح', approved_by_client: 'تاییدشده‌ی کارفرما', ready_to_publish: 'در نوبت انتشار', scheduled: 'زمان‌بندی شده', published: 'منتشر شده', done: 'تولید کامل', archived: 'آرشیو شده', pending: 'در انتظار' };
             results.contents.forEach(c => {
                 html += `
                     <a href="javascript:void(0)" onclick="closeOmnibar(); if(window.openContentDetails) { window.openContentDetails(${c.id}); } else { window.location.href='depot?open=${c.id}'; }" style="display: flex; align-items: center; padding: 12px 20px; text-decoration: none; color: inherit; transition: background 0.2s; border-right: 3px solid transparent;" onmouseover="this.style.background='var(--hover-bg)'; this.style.borderRight='3px solid var(--primary-color)'" onmouseout="this.style.background='transparent'; this.style.borderRight='3px solid transparent'">
@@ -2228,11 +2249,11 @@ window.resetShortcuts = async function() {
     // "My projects" (urgent items for me) and "Requests" (new briefs), cached for a minute.
     (function () {
         function paint(d) {
-            [['my-badge', d.my], ['rq-badge', d.requests]].forEach(function (p) {
-                var el = document.getElementById(p[0]);
-                if (!el) return;
-                el.hidden = !p[1];
-                el.textContent = p[1] > 99 ? '۹۹+' : (window.toPersianDigits ? window.toPersianDigits(String(p[1] || 0)) : String(p[1] || 0));
+            [['[data-count="my"]', d.my], ['[data-count="team"]', d.team], ['#rq-badge', d.requests]].forEach(function (p) {
+                document.querySelectorAll(p[0]).forEach(function (el) {
+                    el.hidden = !p[1];
+                    el.textContent = p[1] > 99 ? '۹۹+' : (window.toPersianDigits ? window.toPersianDigits(String(p[1] || 0)) : String(p[1] || 0));
+                });
             });
         }
         var c = null;

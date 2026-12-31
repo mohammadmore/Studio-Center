@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <base href="<%= typeof BASE_URL !== 'undefined' ? BASE_URL + '/' : '/' %>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= STUDIO_NAME %> | پروژه‌های من</title>
+    <title><%= STUDIO_NAME %> | کارهای من</title>
     
     <link href="assets/css/style.css?v=6" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css?v=6">
@@ -95,6 +95,22 @@
         .my-today-item b { display: block; font-size: .88rem; }
         .my-today-item small { color: var(--text-muted); font-size: .78rem; }
         .my-today-item .note { display: block; margin-top: 4px; font-size: .78rem; color: var(--error-text, #b91c1c); }
+        .my-today-group.gray h3 { color: var(--text-gray); }
+        .today-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+        .today-row .my-today-item { margin: 0; flex: 1; min-width: 0; }
+        .today-act { flex-shrink: 0; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-gray); cursor: pointer; }
+        .today-act:hover { border-color: var(--primary-color); color: var(--primary-color); }
+        .today-act.done { color: #059669; border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.08); }
+        .today-act.on { color: #fff; background: var(--error-color); border-color: transparent; }
+        .ann-card { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 14px 16px; margin-bottom: 12px; border-radius: 14px; border: 1px solid rgba(139,92,246,.4); background: rgba(139,92,246,.09); }
+        .ann-card p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .proj-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 22px; }
+        .proj-bar input { flex: 1; min-width: 180px; }
+        .org-header { cursor: pointer; list-style: none; }
+        .org-header::-webkit-details-marker { display: none; }
+        .start-steps { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+        .start-steps li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg); }
+        @media (max-width: 600px) { .project-item { padding: 12px 14px; gap: 10px; } .org-header { padding: 12px 14px; } }
         .my-today-clear { color: var(--success-text, #047857); font-weight: 600; }
         :root[data-theme="dark"] .my-today-group.amber h3 { color: #fbbf24; }
     </style>
@@ -124,12 +140,21 @@
   <path d="M8 10v4" />
   <path d="M12 10v2" />
   <path d="M16 10v6" />
-</svg> <span>پروژه‌های من</span></h1>
-                <p class="page-subtitle">مشاهده لیست پروژه‌ها و وظایف تخصیص یافته به شما</p>
+</svg> <span>کارهای من</span></h1>
+                <p class="page-subtitle">کارهای امروز، مرحله‌هایی که با شماست و همه‌ی کارت‌های شما</p>
             </div>
         </div>
 
+    <section id="startGuide" class="my-today" aria-label="شروع کار" hidden></section>
+    <div id="announcements"></div>
     <section id="myToday" class="my-today" aria-label="کارهای امروز من" hidden></section>
+    <div class="proj-bar">
+        <div class="wf-tabs" style="margin:0;border:none;padding:0" role="tablist" id="projTabs">
+            <button type="button" class="wf-tab active" data-p="open">کارت‌های باز</button>
+            <button type="button" class="wf-tab" data-p="done">تمام‌شده</button>
+        </div>
+        <input type="search" class="form-control" id="projSearch" placeholder="جست‌وجو در کارت‌های من" aria-label="جست‌وجو در کارت‌های من" oninput="renderProjects()">
+    </div>
     <div id="projectsContainer" class="projects-container">
         <div style="text-align: center; padding: 40px; color: var(--text-muted);">در حال بارگذاری پروژه‌ها...</div>
     </div>
@@ -149,38 +174,108 @@
 
     let allProjects = [];
     window.allSettings = {};
-    function translateStatus(s) {
-        if(s === 'raw' || s === 'raw_event') return 'ورودی خام';
-        if(s === 'todo') return 'در صف انتظار';
-        if(s === 'in_progress' || s === 'doing') return 'در حال تولید';
-        if(s === 'review') return 'ارزیابی استودیو';
-        if(s === 'client_review') return 'ارزیابی کارفرما';
-        if(s === 'needs_revision') return 'نیاز به اصلاح';
-        if(s === 'done') return 'تکمیل شده';
-        if(s === 'approved_by_client') return 'تایید کارفرما';
-        if(s === 'ready_to_publish') return 'آماده انتشار';
-        if(s === 'published') return 'منتشر شده';
-        if(s === 'archived') return 'آرشیو شده';
-        return s || 'ورودی خام';
-    }
+    const translateStatus = (s) => window.STATUS_LABELS_FA[s] || window.STATUS_LABELS_FA.raw;
 
     async function loadMyToday() {
         const box = document.getElementById('myToday');
         const r = window.api ? await window.api('/api/my_today', undefined, { quiet: true }) : null;
         if (!r || !r.data) return;
         const d = r.data;
-        const fa = n => window.toPersianDigits ? window.toPersianDigits(n) : n;
-        const item = (x, sub, note) => `<button type="button" class="my-today-item" onclick="${note === 'msg' ? `window.wfThread(${Number(x.id)}, { onClose: loadMyToday })` : `window.openContentDetails(${Number(x.id)})`}"><b>${escapeHtml(x.title)}</b><small>${escapeHtml(sub)}</small>${note && note !== 'msg' ? `<span class="note">${escapeHtml(note)}</span>` : ''}</button>`;
-        const group = (cls, icon, title, list, render) => list.length ? `<div class="my-today-group ${cls}"><h3><i class=ai data-ic=${icon}></i> ${title} (${fa(list.length)})</h3>${list.slice(0, 8).map(render).join('')}</div>` : '';
+        const timer = d.timer;
+        // Each line can be finished or timed right here; tapping it opens the card.
+        const row = (x, sub, note) => {
+            const task = x.type === 'task';
+            const timing = timer && !task && timer.content_id == x.id;
+            const open = x.kind === 'msg' ? `window.wfThread(${Number(x.id)}, { onClose: loadMyToday })` : task ? `window.location.href=window.asvaUrl('/tasks')` : `window.openContentDetails(${Number(x.id)})`;
+            const acts = x.kind === 'msg' ? '' :
+                (task ? '' : `<button type="button" class="today-act ${timing ? 'on' : ''}" onclick="todayTimer(${Number(x.id)}, ${jsAttr(x.stage || '')}, ${timing})" title="${timing ? 'توقف زمان' : 'شروع زمان'}" aria-label="${timing ? 'توقف زمان' : 'شروع زمان'}: ${escapeHtml(x.title)}"><i class=ai data-ic=${timing ? 'circle-stop' : 'play'}></i></button>`) +
+                (task || x.stage ? `<button type="button" class="today-act done" onclick="todayDone(this, ${Number(x.id)}, ${jsAttr(x.stage || '')}, ${task})" title="تمام شد" aria-label="تمام شد: ${escapeHtml(x.stage || x.title)}"><i class=ai data-ic=check></i></button>` : '');
+            return `<div class="today-row"><button type="button" class="my-today-item" onclick="${open}"><b>${escapeHtml(x.title)} ${window.priorityChip(x.priority)}</b><small>${escapeHtml(sub)}</small>${note ? `<span class="note">${escapeHtml(note)}</span>` : ''}</button>${acts}</div>`;
+        };
+        const where = (x) => [x.org, x.type === 'task' ? 'کار عمومی' : x.stage ? 'مرحله «' + x.stage + '»' : ''].filter(Boolean).join(' — ');
+        const when = (x) => x.days === null || x.days === undefined ? '' : x.days < 0 ? fa(-x.days) + ' روز تاخیر' : x.days === 0 ? 'امروز' : x.days === 1 ? 'فردا' : fa(x.days) + ' روز دیگر';
+        const sub = (x) => [where(x), when(x)].filter(Boolean).join(' — ');
+        const group = (cls, icon, title, list, render, max = 6) => list.length ? `<div class="my-today-group ${cls}"><h3><i class=ai data-ic=${icon}></i> ${title} (${fa(list.length)})</h3>${list.slice(0, max).map(render).join('')}${list.length > max ? `<details><summary class="link-btn" style="padding:6px 0">${fa(list.length - max)} مورد دیگر</summary>${list.slice(max).map(render).join('')}</details>` : ''}</div>` : '';
         const html = [
-            group('red', 'alarm-clock', 'عقب‌افتاده', d.overdue, x => item(x, `${x.org ? x.org + ' — ' : ''}مرحله «${x.stage}» — ${fa(-x.days)} روز تاخیر`)),
-            group('amber', 'calendar-days', 'موعد امروز و فردا', d.soon, x => item(x, `${x.org ? x.org + ' — ' : ''}مرحله «${x.stage}» — ${x.days === 0 ? 'امروز' : 'فردا'}`)),
-            group('red', 'undo-2', 'برگشته از کارفرما', d.returned, x => item(x, x.org || '', x.comment ? 'کارفرما: ' + x.comment.slice(0, 120) : '')),
-            group('purple', 'message-circle', 'پیام تازه کارفرما', d.messages, x => item(x, `${x.org ? x.org + ' — ' : ''}${fa(x.unread)} پیام خوانده‌نشده`, 'msg')),
+            group('red', 'alarm-clock', 'عقب‌افتاده', d.overdue, x => row(x, sub(x))),
+            group('amber', 'calendar-days', 'امروز، فردا و فوری‌ها', d.soon, x => row(x, sub(x))),
+            group('red', 'undo-2', 'برگشته از کارفرما', d.returned, x => row(x, x.org || '', x.comment ? 'کارفرما: ' + x.comment.slice(0, 120) : '')),
+            group('purple', 'message-circle', 'پیام تازه کارفرما', d.messages, x => row({ ...x, kind: 'msg' }, `${x.org ? x.org + ' — ' : ''}${fa(x.unread)} پیام خوانده‌نشده`)),
+            group('gray', 'clock', 'کارهای بعدی', d.later, x => row(x, sub(x)), 5),
         ].join('');
-        box.innerHTML = `<h2><i class=ai data-ic=list-checks></i> کارهای امروز من</h2>` + (html ? `<div class="my-today-grid">${html}</div>` : '<div class="my-today-clear"><i class=ai data-ic=circle-check></i> کار فوری یا عقب‌افتاده‌ای ندارید.</div>');
+        const urgent = d.overdue.length + d.soon.length + d.returned.length + d.messages.length;
+        box.innerHTML = `<h2><i class=ai data-ic=list-checks></i> کارهای امروز من</h2>` + (urgent ? '' : '<div class="my-today-clear" style="margin-bottom:10px"><i class=ai data-ic=circle-check></i> کار فوری یا عقب‌افتاده‌ای ندارید.</div>') + (html ? `<div class="my-today-grid">${html}</div>` : '');
+        box.hidden = false;
+        document.getElementById('announcements').innerHTML = (d.announcements || []).map(a => `<div class="ann-card"><div><b><i class=ai data-ic=megaphone></i> ${escapeHtml(a.author)}</b><p>${escapeHtml(a.text)}</p>${a.files.length ? fileListHtml(a.files) : ''}</div><button type="button" class="wf-btn sm primary" onclick="annSeen(${a.id})">دیدم</button></div>`).join('');
+    }
+    async function annSeen(id) { if (await api('/api/team_messages', { action: 'seen', id })) loadMyToday(); }
+    async function todayTimer(id, stage, running) {
+        const r = await api('/api/timer', running ? { action: 'stop' } : { action: 'start', content_id: id, stage }, { success: running ? 'زمان ثبت شد' : 'تایمر شروع شد' });
+        if (r) { window.asvaTimerRefresh && window.asvaTimerRefresh(); loadMyToday(); }
+    }
+    async function todayDone(btn, id, stage, task) {
+        btn.disabled = true;
+        const call = (undo) => task ? api('/api/tasks', { action: undo ? 'reopen' : 'done', id }) : api('/api/toggle_stage', { id, stage, isChecked: !undo });
+        const r = await call(false);
+        btn.disabled = false;
+        if (!r) return;
+        const item = (window.allDepotItems || []).find(i => i.id == id);
+        if (item && !task) item.completed_stages = r.completed_stages || item.completed_stages;
+        showToast(task ? 'کار انجام شد' : `مرحله «${stage}» تمام شد`, 'success', { text: 'برگرداندن', callback: async () => { const u = await call(true); if (u && item && !task) item.completed_stages = u.completed_stages; loadMyToday(); } });
+        loadMyToday();
+    }
+
+    const FINISHED = ['done', 'approved_by_client', 'ready_to_publish', 'scheduled', 'published', 'archived'];
+    let projTab = 'open';
+    document.querySelectorAll('#projTabs .wf-tab').forEach(b => b.onclick = () => {
+        document.querySelectorAll('#projTabs .wf-tab').forEach(x => x.classList.toggle('active', x === b));
+        projTab = b.dataset.p;
+        renderProjects();
+    });
+    /** The user's cards by brand: open ones first, urgent and nearest at the top. */
+    function renderProjects() {
+        if (!allProjects.length) return;
+        const term = document.getElementById('projSearch').value;
+        const container = document.getElementById('projectsContainer');
+        const shown = allProjects.filter(p => FINISHED.includes(p.status) === (projTab === 'done') && window.asvaSearchMatch(p.title + ' ' + (p.org_name || '') + ' ' + p.id, term))
+            .sort((a, b) => window.priorityRank(a.priority) - window.priorityRank(b.priority) || String(a.publish_date || '9999').localeCompare(String(b.publish_date || '9999')));
+        const orgGroups = {};
+        shown.forEach(p => {
+            const key = p.org_id || 'none';
+            (orgGroups[key] = orgGroups[key] || { name: p.org_name || 'بدون سازمان', color: safeColor(p.org_color) || 'var(--primary-color)', logo: p.org_logo || '', projects: [] }).projects.push(p);
+        });
+        const groups = Object.values(orgGroups);
+        const tone = (p) => ['done', 'approved_by_client', 'ready_to_publish', 'published'].includes(p.status) ? 'green' : p.status === 'needs_revision' ? 'red' : ['raw', 'todo'].includes(p.status || 'raw') ? '' : 'amber';
+        container.innerHTML = groups.map((org, i) => `
+            <details class="org-group" ${i < 3 || term || groups.length < 5 ? 'open' : ''} style="border-top: 4px solid ${escapeHtml(org.color)}; background: color-mix(in srgb, ${escapeHtml(org.color)} 8%, transparent);">
+                <summary class="org-header">
+                    ${org.logo ? `<img src="${escapeHtml(safeUrl(org.logo))}" alt="" loading="lazy">` : `<div style="width:40px; height:40px; border-radius:8px; background:${escapeHtml(org.color)}; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold;">${escapeHtml(org.name.substring(0, 1))}</div>`}
+                    <h3>${escapeHtml(org.name)}</h3><span class="badge">${fa(org.projects.length)} کارت</span>
+                </summary>
+                <ul class="project-list">${org.projects.map(p => `<li class="project-item" style="cursor:pointer;" onclick="window.openContentDetails(${p.id})">
+                    <div class="project-info"><div class="project-title">${escapeHtml(p.title)} ${window.priorityChip(p.priority)}</div>
+                        <div class="project-meta"><span>${escapeHtml(p.content_type || 'نامشخص')}</span>${p.publish_date ? `<span>انتشار: ${escapeHtml(fa(p.publish_date))}</span>` : ''}</div></div>
+                    <div>${statusChip(translateStatus(p.status), tone(p))}</div></li>`).join('')}</ul>
+            </details>`).join('') || `<div class="wf-empty">${term ? 'کارتی با این جست‌وجو پیدا نشد.' : projTab === 'open' ? 'کارت بازی ندارید.' : 'هنوز کارت تمام‌شده‌ای ندارید.'}</div>`;
+    }
+
+    // ---------- first days in the studio ----------
+    async function startGuide() {
+        <% const prefs = (typeof uiPrefs !== 'undefined' && uiPrefs) || {}; %>
+        if (<%= prefs.guide_done ? 'true' : 'false' %>) return;
+        const box = document.getElementById('startGuide');
+        const canPush = window.asvaPush && await window.asvaPush.state();
+        const steps = [
+            canPush === 'off' ? ['bell', 'اعلان گوشی را روشن کنید تا کار تازه را از دست ندهید', '<button type="button" class="wf-btn sm primary" onclick="window.asvaPush.enable().then(startGuide)">روشن کردن</button>'] : null,
+            window.asvaPush && window.asvaPush.canInstall() ? ['smartphone', 'برنامه را روی صفحه‌ی اصلی گوشی بگذارید', '<button type="button" class="wf-btn sm" onclick="window.asvaPush.install()">نصب</button>'] : null,
+            ['target', 'هر روز از «کارهای امروز من» شروع کنید؛ با ✓ همان‌جا مرحله را تمام کنید', ''],
+            ['timer', 'با ▶ زمان کارتان را ثبت کنید؛ دستمزد و گزارش‌ها از همین زمان‌ها ساخته می‌شود', ''],
+            ['message-circle', 'سؤال و هماهنگی را در «گفت‌وگوی تیم» بنویسید', '<a class="wf-btn sm" href="team-chat">باز کردن</a>'],
+        ].filter(Boolean);
+        box.innerHTML = '<h2><i class=ai data-ic=rocket></i> خوش آمدید؛ شروع کار در چند قدم</h2><ul class="start-steps">' + steps.map(x => `<li><span><i class=ai data-ic=${x[0]}></i> ${x[1]}</span>${x[2]}</li>`).join('') + '</ul><div class="wf-row"><a class="wf-btn" href="guide">راهنمای کامل</a><button type="button" class="wf-btn" onclick="guideDone()">متوجه شدم، دیگر نشان نده</button></div>';
         box.hidden = false;
     }
+    async function guideDone() { if (await api('/api/my_ui_prefs', { guide_done: true })) document.getElementById('startGuide').hidden = true; }
 
     async function loadMyProjects() {
         loadMyToday();
@@ -216,78 +311,15 @@
                 return;
             }
             
-            // Group by organization
-            const orgGroups = {};
-            projects.forEach(p => {
-                const orgId = p.org_id || 'بدون سازمان';
-                if (!orgGroups[orgId]) {
-                    orgGroups[orgId] = {
-                        name: p.org_name || 'بدون سازمان',
-                        color: safeColor(p.org_color) || 'var(--primary-color)',
-                        logo: p.org_logo || '',
-                        projects: []
-                    };
-                }
-                orgGroups[orgId].projects.push(p);
-            });
-            
-            let html = '';
-            
-            for (const orgId in orgGroups) {
-                const org = orgGroups[orgId];
-                
-                html += `
-                    <div class="org-group" style="border-top: 4px solid ${escapeHtml(org.color)}; background: color-mix(in srgb, ${escapeHtml(org.color)} 10%, transparent);">
-                        <div class="org-header">
-                            ${org.logo ? `<img src="${escapeHtml(safeUrl(org.logo))}" alt="${escapeHtml(org.name)}" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" loading="lazy">` : `<div style="width:40px; height:40px; border-radius:8px; background:${escapeHtml(org.color)}; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold;">${escapeHtml(org.name.substring(0,1))}</div>`}
-                            <h3>${escapeHtml(org.name)}</h3>
-                            <span class="badge" style="background:color-mix(in srgb, ${escapeHtml(org.color)} 12%, transparent); color:${escapeHtml(org.color)}">${org.projects.length} پروژه</span>
-                        </div>
-                        <ul class="project-list">
-                `;
-                
-                org.projects.forEach(p => {
-                    let statusLabel = translateStatus(p.status);
-                    let statusHtml = '';
-                    if (p.status === 'done' || p.status === 'approved_by_client' || p.status === 'ready_to_publish' || p.status === 'published') {
-                        statusHtml = `<span class="project-status" style="background:rgba(16, 185, 129, 0.15); color:#166534">${escapeHtml(statusLabel)}</span>`;
-                    } else if (p.status === 'in_progress' || p.status === 'review' || p.status === 'client_review' || p.status === 'needs_revision' || (p.stages && p.stages.length > 0)) {
-                        statusHtml = `<span class="project-status" style="background:#fef9c3; color:#854d0e">${escapeHtml(statusLabel)}</span>`;
-                    } else {
-                        statusHtml = `<span class="project-status" style="background: rgba(128, 128, 128, 0.1); color: var(--text-gray)">${escapeHtml(statusLabel)}</span>`;
-                    }
-                    
-                    html += `
-                        <li class="project-item" style="cursor:pointer;" onclick="window.openContentDetails(${p.id})">
-                            <div class="project-info">
-                                <div class="project-title">${escapeHtml(p.title)}</div>
-                                <div class="project-meta">
-                                    <span>نوع محتوا: ${escapeHtml(p.content_type || 'نامشخص')}</span>
-                                    ${p.publish_date ? `<span>تاریخ انتشار: ${escapeHtml(toPersianDigits(p.publish_date))}</span>` : ''}
-                                </div>
-                            </div>
-                            <div>
-                                ${statusHtml}
-                            </div>
-                        </li>
-                    `;
-                });
-                
-                html += `
-                        </ul>
-                    </div>
-                `;
-            }
-            
-            container.innerHTML = html;
-            
+            renderProjects();
         } catch(e) {
             console.error(e);
             document.getElementById('projectsContainer').innerHTML = '<div style="color:red; text-align:center;">خطا در ارتباط با سرور.</div>';
         }
     }
     
-    setTimeout( loadMyProjects);
+    setTimeout(loadMyProjects);
+    setTimeout(startGuide, 300);
 
     
     

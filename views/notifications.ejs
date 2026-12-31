@@ -46,7 +46,7 @@
         window.addEventListener('asva:notification', () => loadNotifications());
         function linkOf(n) {
             if (n.type === 'calendar_approved') return ['calendar', 'مشاهده تقویم'];
-            if ((n.type === 'content_reviewed' || n.type === 'content_assigned') && n.target_id) return ['depot?open=' + encodeURIComponent(n.target_id), 'مشاهده در دپو'];
+            if ((n.type === 'content_reviewed' || n.type === 'content_assigned') && n.target_id) return ['depot?open=' + encodeURIComponent(n.target_id), 'مشاهده در تابلوی محتوا'];
             if (n.link) return [String(n.link).replace(/^\//, ''), 'مشاهده'];
             return null;
         }

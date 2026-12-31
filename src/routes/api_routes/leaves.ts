@@ -11,7 +11,8 @@ import { syncLeaveStatuses } from "../../jobs.js";
 const subRouter = express.Router();
 const LEAVE_STATUSES = ["pending", "approved", "rejected"];
 
-subRouter.get("/get_leaves", checkPermission("leaves"), (req: any, res) => {
+// Everyone asks for their own leave and sees only their own; the manager sees and decides all.
+subRouter.get("/get_leaves", (req: any, res) => {
   const sessionUser = req.user;
   const admin = isAdmin(sessionUser);
   const userLeaves = admin ? leaves : leaves.filter((l) => l.user_id == sessionUser.id);
@@ -67,7 +68,7 @@ subRouter.post("/update_leave", checkPermission("leaves"), (req: any, res) => {
   res.json({ status: "success", message: "وضعیت مرخصی به‌روزرسانی شد." });
 });
 
-subRouter.post("/delete_leave", checkPermission("leaves"), (req: any, res) => {
+subRouter.post("/delete_leave", (req: any, res) => {
   const idx = leaves.findIndex((l) => l.id == req.body.id);
   if (idx === -1) return res.status(404).json({ status: "error", message: "یافت نشد" });
   const leave = leaves[idx];
@@ -85,7 +86,7 @@ subRouter.post("/delete_leave", checkPermission("leaves"), (req: any, res) => {
   res.json({ status: "success", message: "مرخصی با موفقیت حذف شد." });
 });
 
-subRouter.post("/save_leave", checkPermission("leaves"), (req: any, res) => {
+subRouter.post("/save_leave", (req: any, res) => {
   const userId = toInt(req.body.user_id);
   if (!userId || !colleagues.some((c) => c.id == userId)) {
     return res.status(400).json({ status: "error", message: "همکار متقاضی نامعتبر است." });

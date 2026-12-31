@@ -56,23 +56,7 @@
     // 1. Initialize Socket
     const socket = window.asvaSocket || (window.asvaSocket = io({ path: window.asvaUrl('/socket.io') }));
     
-    // 2. Request Notification Permission
-    let notificationsEnabled = false;
-    if ("Notification" in window) {
-        Notification.requestPermission().then(permission => {
-            if (permission === "granted") {
-                notificationsEnabled = true;
-            }
-        });
-    }
-
-    function showNotification(title, options) {
-        if (notificationsEnabled) {
-            new Notification(title, options);
-        }
-    }
-
-    // 3. Socket listeners
+    // 2. Socket listeners
     
     
     socket.on("content_updated", (data) => {
@@ -83,7 +67,6 @@
                 window.__depotLiveReload = setTimeout(() => loadDepot(true), 600);
             }
         }
-        showNotification("محتوا بروز شد", { body: `محتوای ${data.card?.title || 'بدون عنوان'} تغییر کرد.` });
     });
 
 
@@ -106,7 +89,6 @@
         if (window.currentEditingContentId == data.contentId) {
             renderCollabHub(data.contentId);
         }
-        showNotification("کامنت جدید", { body: `${data.comment.user}: ${data.comment.text}` });
     });
 
 
@@ -128,7 +110,6 @@
         if (window.currentEditingContentId == data.contentId) {
             renderCollabHub(data.contentId);
         }
-        showNotification("فایل جدید ضمیمه شد", { body: `فایل ${data.attachment.name} افزوده شد.` });
     });
 
 

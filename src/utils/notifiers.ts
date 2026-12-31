@@ -31,6 +31,11 @@ export const DEFAULT_EVENTS = [
   "monthly_report",
   "client_message",
   "client_review_late",
+  "task_assigned",
+  "task_due",
+  "announcement",
+  "payout",
+  "publish_failed",
 ];
 
 export const EVENT_LABELS: Record<string, string> = {
@@ -51,6 +56,11 @@ export const EVENT_LABELS: Record<string, string> = {
   monthly_report: "گزارش ماهانه کارفرما",
   client_message: "پیام درباره محتوا (کارفرما و استودیو)",
   client_review_late: "تایید کارفرما نزدیک تاریخ انتشار",
+  task_assigned: "کار عمومی تازه برای همکار",
+  task_due: "موعد کارهای عمومی",
+  announcement: "اطلاعیه‌ی استودیو",
+  payout: "صورت‌حساب و پرداخت دستمزد همکار",
+  publish_failed: "ناموفق بودن انتشار خودکار",
 };
 
 export const SECRET_FIELDS = ["api_key", "pass", "bot_token"];
@@ -73,7 +83,7 @@ export function getIntegrationConfig(): any {
   // Event types added in later versions start switched on for existing set-ups (once).
   const known: string[] = Array.isArray(cfg.events_known) ? cfg.events_known : [];
   if (Array.isArray(cfg.events)) {
-    for (const ev of ["client_message", "client_review_late"]) {
+    for (const ev of ["client_message", "client_review_late", "task_assigned", "task_due", "announcement", "payout", "publish_failed"]) {
       if (!known.includes(ev)) {
         if (!cfg.events.includes(ev)) cfg.events.push(ev);
         known.push(ev);
@@ -92,6 +102,7 @@ export function getIntegrationConfig(): any {
  */
 export function publicIntegrationConfig() {
   const cfg = JSON.parse(JSON.stringify(getIntegrationConfig()));
+  delete cfg.vapid;
   for (const ch of CHANNELS) {
     for (const f of SECRET_FIELDS) {
       if (!cfg[ch] || !(f in cfg[ch])) continue;
